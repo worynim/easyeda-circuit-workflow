@@ -6,7 +6,8 @@
   python3 scripts/sch_layout_check.py --parts J1,R1,D1 # 지정 부품 + 연결된 와이어/플래그만
 
 검사 항목: 타이틀 블록/프레임 여백(L6), 와이어 길이·꺾임(L4), 밀도(L7),
-같은 넷 포트 높이 정렬(L5), 라벨 위치(L10), 5단위 그리드(L8), 전원/GND 포트 방향(R3), 4방향 정션(R8).
+같은 넷 포트 높이 정렬(L5), 라벨 위치(L10), 5단위 그리드(L8), 전원/GND 포트 방향(R3), 4방향 정션(R8),
+와이어가 부품 심볼 위를 지나감(L12), 합칠 수 있는 일직선 세그먼트·끝이 떠 있는 와이어(L15).
 좌표 단위 1 = 10 mil. 타이틀 블록 좌표는 화면 실측 근삿값(A4, 오른쪽 아래).
 """
 import argparse
@@ -144,7 +145,49 @@ def check(comps, flags, wires, sheet):
             dx, dy = abs(f["x"] - g["x"]), abs(f["y"] - g["y"])
             if f.get("net") == g.get("net") and 0 < dy <= ALIGN_DY and dx <= ALIGN_DX:
                 issues.append(f"L5 {f.get('net')} 포트 높이 차 {dy}: ({f['x']},{f['y']}) vs ({g['x']},{g['y']})")
+    issues += wire_checks(comps, flags, wires)
     return issues, stats
+
+
+def on_seg(pt, seg):
+    """pt가 가로/세로 세그먼트 위(끝점 제외)에 있는가."""
+    a, b, c, d = seg
+    x, y = pt
+    if b == d == y:
+        return min(a, c) < x < max(a, c)
+    if a == c == x:
+        return min(b, d) < y < max(b, d)
+    return False
+
+
+def wire_checks(comps, flags, wires, shrink=2):
+    """L12: 와이어가 부품 심볼 위를 지나감. L15: 합칠 수 있는 일직선 세그먼트, 끝이 떠 있는 와이어."""
+    issues = []
+    segs = [(w["id"], sg) for w in wires for sg in segments(w["line"])]
+    for c in comps:
+        b = c["bbox"]
+        x0, y0, x1, y1 = b["minX"] + shrink, b["minY"] + shrink, b["maxX"] - shrink, b["maxY"] - shrink
+        if x0 >= x1 or y0 >= y1:
+            continue
+        for wid, (a, bb, cc, d) in segs:
+            if min(a, cc) < x1 and max(a, cc) > x0 and min(bb, d) < y1 and max(bb, d) > y0:
+                issues.append(f"L12 와이어 {wid}가 {c.get('des')} 심볼 위를 지나감")
+                break
+    pins = {tuple(p) for c in comps + flags for p in c["pins"]}
+    ends = Counter()
+    orient = {}
+    for wid, (a, b, c, d) in segs:
+        o = "H" if b == d else "V"
+        for pt in ((a, b), (c, d)):
+            ends[pt] += 1
+            orient.setdefault(pt, []).append((wid, o))
+    for pt, n in ends.items():
+        through = any(on_seg(pt, sg) for _, sg in segs)
+        if n == 1 and pt not in pins and not through:
+            issues.append(f"L15 끝이 떠 있는 와이어 {orient[pt][0][0]} @{pt}")
+        if n == 2 and pt not in pins and not through and orient[pt][0][1] == orient[pt][1][1]:
+            issues.append(f"L15 일직선 세그먼트를 합칠 수 있음 @{pt} (와이어 {orient[pt][0][0]}, {orient[pt][1][0]})")
+    return issues
 
 
 def main():

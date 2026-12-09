@@ -1,6 +1,6 @@
 ---
 name: easyeda-circuit-workflow
-description: EasyEDA Pro로 회로도를 그리고, 검증(ERC·배치 검사·SPICE 시뮬레이션)하고, PCB 아트웍(배치·전류 기반 선폭·배선·DRC·Gerber/BOM 출력)까지 하는 워크플로와, 실제 리뷰에서 지적받은 배치 규칙 모음. EasyEDA/嘉立创EDA로 회로도 그리기, 회로도 정리·리뷰, 회로 검증, PCB 배치·배선·선폭 결정, 제조 파일 출력을 할 때는 반드시 이 스킬을 먼저 쓴다. 사용자가 "회로 그려줘", "아트웍 해줘", "PCB 만들어", "선폭 얼마로", "회로도 보기 좋게"처럼 말해도 해당된다. API 호출 문법 자체는 easyeda-api-skill을 함께 참고한다.
+description: EasyEDA Pro로 회로도를 그리고, 부품 선정(JLCPCB 재고·Basic 우선), 검증(ERC·회로 체크리스트·배치 검사·SPICE 시뮬레이션)하고, PCB 아트웍(배치·전류 기반 선폭·배선·DRC·Gerber/BOM 출력)까지 하는 워크플로와, 실제 리뷰에서 지적받은 배치 규칙 모음. EasyEDA/嘉立创EDA로 회로도 그리기, 회로도 정리·리뷰, 회로 검증, PCB 배치·배선·선폭 결정, 제조 파일 출력을 할 때는 반드시 이 스킬을 먼저 쓴다. 사용자가 "회로 그려줘", "아트웍 해줘", "PCB 만들어", "선폭 얼마로", "회로도 보기 좋게"처럼 말해도 해당된다. API 호출 문법 자체는 easyeda-api-skill을 함께 참고한다.
 ---
 
 # EasyEDA 회로 설계 워크플로
@@ -12,6 +12,8 @@ AI가 그린 회로도와 PCB를 사람이 리뷰하며 쌓은 규칙이다. 목
 - API를 호출하기 전: `references/api-pitfalls.md`. 막혔던 호출과 우회법이 있다.
 - 회로도를 그리거나 고칠 때: `references/schematic-rules.md`
 - PCB 작업을 할 때: `references/pcb-rules.md`. 선폭 계산 절차가 있다.
+- 부품을 고를 때: `references/part-selection.md`
+- 회로를 검토할 때: `references/design-checklist.md`
 
 스크립트는 이 스킬의 `scripts/`에 있다. 사용자 프로젝트에 같은 이름의 사본(`scripts/`, `sim/`)이 있으면 그쪽을 써도 된다.
 
@@ -22,6 +24,18 @@ python3 scripts/eda_exec.py 'return await eda.dmt_Project.getCurrentProjectInfo(
 ```
 연결되지 않으면 `api-pitfalls.md`의 "연결" 절을 따른다. 브리지 서버는 사용자에게 띄워 달라고 한다.
 
+## 0.5 부품 선정
+
+1. **JLCPCB에 재고가 있는 부품**을 우선한다.
+2. 후보가 여럿이면 **Basic → Preferred Extended → Extended** 순으로 고른다. Extended는 부품 종류마다 로딩비가 붙는다.
+3. 같은 스펙이면 **더 싼 것**을 고른다.
+4. 부품은 그때그때 검색한다.
+   ```bash
+   python3 scripts/jlc_part_lookup.py "10k 0402"
+   ```
+   고른 C 번호로 EasyEDA 라이브러리에서 찾아 놓고(`lib_Device.getByLcscIds`), 놓은 뒤 C 번호 속성이 남았는지 다시 읽는다.
+5. 손납땜 모듈은 예외로 하고 보고서에 그렇게 적는다. 자세한 내용은 `references/part-selection.md`.
+
 ## 1. 회로도
 
 1. 회로를 기능 블록으로 나누고 블록마다 흐름을 정한다.
@@ -31,16 +45,21 @@ python3 scripts/eda_exec.py 'return await eda.dmt_Project.getCurrentProjectInfo(
 2. 부품을 바짝 붙인다(핀 사이 5–10). 블록 사이는 플래그나 넷 라벨로 잇는다.
 3. 가까운 전원/GND 플래그는 높이를 맞춘다.
 4. 회로를 타이틀 블록과 프레임에서 떨어진 빈 영역으로 옮긴다.
-5. 주요 넷에 이름(LED_A, 3V3 …)을 붙인다. 자동으로 생긴 라벨이 겹치면 옮긴다.
+5. 주요 넷에 이름(LED_A, 3V3 …)을 붙인다. 전원 넷 이름에는 전압을 쓴다(`3V3`, `5V`, `VBAT`, `VCC`만 쓰지 않음). 자동으로 생긴 라벨이 겹치면 옮긴다.
+   - 핀 번호·이름은 라이브러리 심볼이나 데이터시트에서 확인한다. 기억으로 쓰지 않는다. 라이브러리에 없는 부품이면 멈추고 묻는다.
+   - 의도적으로 비운 핀에는 No-Connect 표시를 한다.
 6. Designator/Value는 **모든 부품에서 부품 오른쪽 또는 오른쪽 아래, 1그리드 이내로 통일**한다(사용자 선호).
 7. 검증을 돌린다.
    ```bash
    python3 scripts/sch_erc.py                          # ERC, 0건이어야 함
-   python3 scripts/sch_layout_check.py --parts U1,R1,C1  # 배치 규칙 L4–L10, R3, R8
+   python3 scripts/sch_layout_check.py --parts U1,R1,C1  # 배치 규칙 L4–L10, L12, L15, R3, R8
    ```
-8. 스크린샷을 확대해서 눈으로 확인한다(`app_zoom`). 자동 검사가 못 잡는 겹침과 어색함을 본다.
+8. 스크린샷을 확대해서 눈으로 확인한다(`app_zoom`). 자동 검사가 못 잡는 겹침과 어색함을 본다. "겹침 없음"이라고 쓰기 전에 글자를 하나씩 읽어 본다.
+9. **회로 체크리스트**(`references/design-checklist.md`)를 돈다. D1–D10 규칙 검사 다음에 넷리스트를 다시 읽으며 의미 검토(TX/RX, 핀 기능, 로직 레벨)를 한다.
 
-사용자가 직접 그린 부분은 건드리지 않는다. 검사에서 걸리더라도 보고만 한다.
+사용자가 직접 그린 부분은 건드리지 않는다. 검사에서 걸리더라도 보고만 한다. 사용자가 손으로 고친 회로도나 배치를 이어서 작업할 때는 **먼저 현재 상태(부품 위치, 와이어, 라벨)를 읽어 기록**하고 그 위에서 고친다. 작업 범위 밖의 배치는 그대로 둔다.
+
+**작업 결과는 다시 읽어서 확인한다.** API의 성공 응답이나 "다 했다"는 판단을 믿지 않는다(`api-pitfalls.md`의 "결과 확인").
 
 ## 2. 시뮬레이션 (가능한 회로만)
 
@@ -52,8 +71,15 @@ ngspice가 필요하다. 지원 소자는 R/C/L/D/LED뿐이다. 넷별 전류는
 ## 3. PCB
 
 1. 반영할 부품만 PCB로 보낸다. 참고용 회로는 회로도에서 `addIntoPcb:false`로 빼 둔다. 단, 사용자 회로라면 먼저 물어본다.
-2. `importChanges()`를 부르면 확인 창이 뜬다. computer-use로 항목을 확인하고 적용한다.
-3. 보드는 작게, 모서리는 둥글게 한다. 입력 커넥터는 가장자리에 두고, 흐름은 회로도와 같은 방향으로 한다.
+2. 회로도를 PCB에 반영하기 전후로 넷을 비교한다.
+   ```bash
+   python3 scripts/sync_check.py     # 반영 전: 무엇이 바뀔지 / 반영 후: 차이 0이어야 함
+   ```
+   `importChanges()`를 부르면 확인 창이 뜬다. computer-use로 항목을 확인하고 적용한다.
+3. 배치는 순서대로 한다: 기구 고정 부품(커넥터, 버튼, 디스플레이, 안테나) → 핵심 부품 → 보조 소자 → 나머지. 보드는 작게, 모서리는 둥글게 한다. 입력 커넥터는 가장자리에 두고, 흐름은 회로도와 같은 방향으로 한다.
+   - 영역을 나눈다. 앰프 출력·스위칭 쪽과 마이크·ADC·센서 쪽을 떨어뜨린다(`pcb-rules.md` P3, W19).
+   - 무선 모듈 안테나 아래와 앞에는 구리·부품을 두지 않는다(P7).
+   - **배선 전에 배치 스크린샷을 한 번 리뷰**한다.
 4. **선폭은 넷마다 전류로 계산한다.** 아무 값이나 쓰지 않는다.
    ```bash
    python3 scripts/trace_width.py <예상최대전류A> --kind signal|power [--margin 1] [--dt 20]
@@ -68,9 +94,13 @@ ngspice가 필요하다. 지원 소자는 R/C/L/D/LED뿐이다. 넷별 전류는
 6. 실크는 배선이 끝난 뒤 정리한다. 부품 외곽선 실크·패드·비아·선·다른 글자와 겹치지 않게 두고, 읽는 방향은 0°/90°만 쓴다. Designator는 오른쪽(아래)를 우선한다. 모듈에는 이름, 커넥터에는 극성·핀 이름을 적는다. 겹침 검사는 실크층만 찍은 그림으로 한다(`pcb-rules.md`의 S 규칙, `api-pitfalls.md`).
    ```bash
    python3 scripts/pcb_snap.py review/top.png 1,3,11,12     # 층별 스냅샷 (윗면)
-   python3 scripts/pcb_drc.py                               # 저장 + DRC
    ```
-7. DRC 0건을 확인한다. 예외가 남으면 원인을 적고 사용자에게 처리 방법을 묻는다.
+7. 배선 검사와 DRC를 돌린다. 연결·끊김 판정은 스크린샷이 아니라 이 결과로 한다.
+   ```bash
+   python3 scripts/pcb_route_check.py   # 넷별 선·비아 수, 각도, 떠 있는 선 조각, 나뉜 직선 → PASS/FAIL
+   python3 scripts/pcb_drc.py           # 저장 + DRC 위반 목록
+   ```
+   DRC 0건을 확인한다. 예외가 남으면 원인을 적고 사용자에게 처리 방법을 묻는다.
 8. 제조 파일을 출력한다. **주문하거나 업로드하지 않는다.**
    ```bash
    python3 scripts/export_fab.py <이름> -o fab
@@ -82,7 +112,9 @@ ngspice가 필요하다. 지원 소자는 R/C/L/D/LED뿐이다. 넷별 전류는
 - 보고에 넣을 것:
   - 보드 크기
   - 넷별 선폭 계산표: 넷 / 예상 전류 / ×2 / IPC 폭 / 하한 / 적용 폭
-  - ERC·DRC·배치 검사 결과
+  - ERC·DRC·배치 검사 결과 (DRC는 위반 목록, 배선 검사는 PASS/FAIL 표)
+  - 부품 표: Designator / 부품 / LCSC 번호 / Basic·Preferred·Extended / 재고 / 단가 (모듈은 "직접 구매")
+  - 회로 체크리스트 D1–D10 결과: 통과 / 해당 없음 / 사용자 결정 필요 / 평가 안 됨. 확인하지 못한 것을 통과로 적지 않는다
   - 생성한 파일
   - 사람이 손으로 도와야 했던 것
   - 사용자가 결정해야 할 것
