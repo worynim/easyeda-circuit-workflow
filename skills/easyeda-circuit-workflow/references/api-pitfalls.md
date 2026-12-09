@@ -9,6 +9,7 @@
   node ~/.claude/skills/easyeda-api-skill/scripts/bridge-server.mjs
   ```
   포트 49620–49629, `POST /execute`.
+- 브리지에는 인증이 없다. 작업이 끝나면 꺼 두라고 사용자에게 알린다.
 - 확장 `run-api-gateway` 설정:
   - Extension Manager → Installed에서 Enable한다. 회색 "Disabled" 글자는 버튼이 아니라 상태 표시다.
   - Enable한 뒤에야 Config 탭이 보인다. 거기서 "Allow interactive with external"과 "Show at header menu"를 켠다.
@@ -16,13 +17,21 @@
   - 확장은 시작할 때 브리지 연결을 5번만 시도한다. 브리지를 나중에 띄웠다면 Reconnect를 누른다.
 - 실행: `python3 scripts/eda_exec.py 'return await ...'` 또는 `-f file.js`. HTTP 오류가 나도 응답 본문을 보여준다.
 
+## 결과 확인
+
+- **API의 "성공" 응답이나 스스로 내린 "완료" 판단을 믿지 않는다.** 작업 뒤에는 다시 읽어서 확인한다: 회로도는 넷리스트로 부품·핀·넷 수, PCB는 `sync_check.py`와 `pcb_drc.py`. 같은 브리지를 쓴 JLCPCB 사례와 LLM 배선 실험 모두에서 "완료"라는 보고가 실제와 달랐다.
+- 많은 메서드가 실패하면 예외 대신 `null`을 돌려준다. 반환값을 확인한다.
+- 레이어 같은 값은 가능하면 enum(`EPCB_LayerId.TOP`)으로 쓴다. 시그니처는 추측하지 말고 easyeda-api-skill의 `references/`에서 확인한다. 문서에 없으면 없는 것이다.
+- 호출은 30초에 끊긴다. 큰 작업은 나눈다.
+
 ## 회로도
 
 **회로도 API는 회로도 페이지가 활성 상태여야 동작한다.** PCB가 열려 있으면 실패하거나("请先调用 dmt_EditorControl.openDocument…") 빈 값이 돌아온다. 스크립트들은 `eda_exec.OPEN_SCH`를 앞에 붙여 첫 회로도 페이지를 먼저 연다.
 
 | 할 일 | 호출 / 함정 |
 |---|---|
-| 부품 찾기 | `eda.lib_Device.getByLcscIds([...])` |
+| 부품 찾기 | `eda.lib_Device.getByLcscIds([...])`. 키워드 검색은 `lib_Device.search(key)`, 속성 검색은 `searchByProperties`. 재고·Basic 여부는 이 API로 안 나오니 `jlc_part_lookup.py`로 고른 뒤 C 번호로 찾는다 |
+| 공급사 속성 | **부품을 놓거나 이름·값을 고친 뒤 LCSC 번호(`Supplier Part` 등) 속성이 남아 있는지 다시 읽는다.** 같은 브리지를 쓴 JLCPCB 사례에서 API로 놓은 부품이 속성을 잃었고, 이름만 바꾸는 수정이 속성을 다시 지웠다 |
 | 부품 놓기·수정 | `sch_PrimitiveComponent.create / modify(id, {x, y, rotation, mirror, designator, addIntoPcb})` |
 | 전원/GND 플래그 | `sch_PrimitiveComponent.createNetFlag('Power'|'Ground', net, x, y)`. **플래그는 modify가 안 된다**("仅当器件类型为元件时…" 오류). 지우고 다시 만든다. 오류가 나면 그 전까지 한 작업이 반쯤 반영된 상태로 남으니 상태를 다시 읽는다 |
 | 핀 좌표 | `sch_PrimitiveComponent.getAllPinsByPrimitiveId(id)` |
@@ -42,13 +51,14 @@
 
 | 할 일 | 호출 / 함정 |
 |---|---|
-| 회로도 반영 | `pcb_Document.importChanges()`를 부르면 **확인 창이 뜬다**. computer-use로 화면을 보고 항목을 확인한 다음 Apply Changes를 누른다. 확인 창에 예상 밖의 항목이 있으면 멈추고 사용자에게 묻는다 |
+| 회로도 반영 | **먼저 `scripts/sync_check.py`로 회로도 넷리스트와 PCB 패드 넷을 비교한다.** 그다음 `pcb_Document.importChanges()`를 부르면 **확인 창이 뜬다**. computer-use로 화면을 보고 항목을 확인한 다음 Apply Changes를 누른다. 확인 창에 예상 밖의 항목이 있으면 멈추고 사용자에게 묻는다. 반영 뒤 `sync_check.py`를 다시 돌려 차이가 0인지 본다. 같은 Designator가 "PCB에 없음"과 "PCB에만 있음"에 함께 나오면 회로도와 PCB의 Unique ID가 달라서 importChanges가 그 부품을 **아무 말 없이 건너뛴 것**이다(easyeda-mcp 저장소에서 확인된 함정) |
 | 외곽 | `pcb_MathPolygon.createPolygon(['R', x, y, w, h, rot, round])`로 둥근 사각형을 만들고 `pcb_PrimitivePolyline.create('', 11, poly, 10)` |
 | 부품 | `pcb_PrimitiveComponent.modify(id, {x, y, rotation})`. **180° 돌리면 Designator도 뒤집힌다** → 아래 Designator 행 |
 | Designator | `pcb_PrimitiveAttribute.modify(id, {x, y, rotation:0})`. 기준점은 왼쪽 아래(alignMode 3) |
 | 트랙 | `pcb_PrimitiveLine.create(net, layer, x1, y1, x2, y2, widthMil)`. 45° 꺾임은 대각선 세그먼트로 직접 만든다 |
 | GND 폴리곤 | `pcb_PrimitivePour.create("GND", 2, poly)` → `rebuildAllCopperRegions()` |
-| DRC | `pcb_Drc.check(true,false,true)` |
+| DRC | `pcb_Drc.check(true,false,true)`. 세 번째 인자가 true면 개수가 아니라 **위반 목록**이 온다. `pcb_drc.py`가 목록을 한 줄씩 출력하니 보고서에는 이 목록을 표로 넣는다 |
+| 자동 배선 | 내장 API `pcb_Document.autoRouting(props)`, 백그라운드용 `startAutoRouting`이 있다(easyeda-api-skill 레퍼런스). 기본 절차에는 쓰지 않는다(`pcb-rules.md` 메모) |
 | 넷 이름 | `pcb_Net.getAllNetsName()`. `$`로 시작하는 이름은 회로도에서 이름을 붙이지 않은 넷이다 |
 | 출력 | `pcb_ManufactureData.getGerberFile / getBomFile / getPickAndPlaceFile`은 File 객체를 돌려준다. 확장자가 붙지 않아서 `export_fab.py`가 붙인다. BOM과 좌표 파일은 UTF-16 탭 구분이다 |
 

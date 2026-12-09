@@ -13,12 +13,14 @@ AI가 그린 회로도·PCB를 사람이 리뷰하며 지적받은 내용을 규
 
 ```
 skills/easyeda-circuit-workflow/
-  SKILL.md                      작업 순서: 회로도 → 검증 → 선폭 → 배치·배선 → 실크 → DRC → 제조 파일
+  SKILL.md                      작업 순서: 부품 선정 → 회로도 → 검증 → 선폭 → 배치·배선 → 실크 → DRC → 제조 파일
   references/
     schematic-rules.md          회로도 배치 규칙 (블록, 전원 포트, 라벨 위치 등)
     pcb-rules.md                PCB 규칙: 전류 기반 선폭, 비아·핀 출구·핀 사이·2층 구성·GND 스티칭, 실크
     pcb-artwork-research.md     반도체 회사 앱노트·유명 보드·실크 관례 조사 (출처 포함)
     api-pitfalls.md             EasyEDA API를 쓰며 막혔던 점과 우회법
+    part-selection.md           부품 선정 규칙: JLCPCB 재고 → Basic → Preferred → 가격
+    design-checklist.md         회로 검토 체크리스트 D1–D10 (디커플링, 풀업, 스트래핑, 로직 레벨 등)
   scripts/
     eda_exec.py                 브리지로 EasyEDA에 JS 실행
     sch_erc.py, sch_layout_check.py   회로도 ERC, 배치 규칙 검사
@@ -26,6 +28,9 @@ skills/easyeda-circuit-workflow/
     trace_width.py              IPC-2221 선폭 계산
     pcb_drc.py, pcb_snap.py     PCB DRC, 층별 스냅샷
     export_fab.py               Gerber/BOM/좌표 파일 출력
+    jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)
+    sync_check.py               회로도 넷리스트 ↔ PCB 패드 넷 비교 (importChanges 전후)
+    pcb_route_check.py          배선 요약과 PASS/FAIL 검사 (각도, 떠 있는 선, 나뉜 직선, 비아)
 examples/ai-chatbot-board/      실제 보드(ESP32-C3 + 마이크 + 앰프 + OLED + 배터리) 적용 예
   pcb_build/                    계획 배선(plan_route.py), 실크 자동 배치(silk_run.py) 등
   trace_width.md                넷별 선폭 계산표
