@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""현재 열린 회로도 페이지의 배치 규칙을 검사한다 (references/schematic-rules.md).
+
+사용법:
+  python3 scripts/sch_layout_check.py                 # 페이지 전체
+  python3 scripts/sch_layout_check.py --parts J1,R1,D1 # 지정 부품 + 연결된 와이어/플래그만
+
+검사 항목: 타이틀 블록/프레임 여백(L6), 와이어 길이·꺾임(L4), 밀도(L7),
+같은 넷 포트 높이 정렬(L5), 라벨 위치(L10), 5단위 그리드(L8), 전원/GND 포트 방향(R3), 4방향 정션(R8).
+좌표 단위 1 = 10 mil. 타이틀 블록 좌표는 화면 실측 근삿값(A4, 오른쪽 아래).
+"""
+import argparse
+import json
+from collections import Counter
+
+from eda_exec import execute, OPEN_SCH
+
+TITLE_BLOCK = (458, 15, 1160, 191)  # minX, minY, maxX, maxY (A4 근삿값)
+TITLE_MARGIN = 30
+FRAME_MARGIN = 50
+MAX_BENDS, MAX_SEG = 1, 100
+MAX_AREA_PER_PART = 6000
+LABEL_GAP = 10  # 라벨과 부품 bbox 사이 최대 거리
+ALIGN_DY, ALIGN_DX = 30, 150  # 3그리드 이내 높이 차, 가로 150 이내면 같은 높이로 맞춘다
+
+DUMP_JS = """
+const out = { comps: [], wires: [] };
+for (const c of await eda.sch_PrimitiveComponent.getAll()) {
+  const id = c.getState_PrimitiveId();
+  const pins = await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(id) || [];
+  out.comps.push({ id, des: c.getState_Designator(), type: c.getState_ComponentType(),
+    net: c.getState_Net(), x: c.getState_X(), y: c.getState_Y(), rot: c.getState_Rotation(),
+    pins: pins.map(p => [p.getState_X(), p.getState_Y()]),
+    bbox: await eda.sch_Primitive.getPrimitivesBBox([id]),
+    labels: c.getState_ComponentType() !== "part" ? [] : await Promise.all(
+      (await eda.sch_PrimitiveAttribute.getAll(id)).filter(a => a.getState_ValueVisible())
+        .map(async a => ({ key: a.getState_Key(), bbox: await eda.sch_Primitive.getPrimitivesBBox([a.getState_PrimitiveId()]) }))) });
+}
+for (const w of await eda.sch_PrimitiveWire.getAll()) {
+  const id = w.getState_PrimitiveId();
+  out.wires.push({ id, line: w.getState_Line(), bbox: await eda.sch_Primitive.getPrimitivesBBox([id]) });
+}
+return out;
+"""
+
+
+def segments(line):
+    return [tuple(line[i:i + 4]) for i in range(0, len(line), 4)]
+
+
+def select(data, parts):
+    """지정 부품의 핀에서 출발해 와이어와 넷 플래그를 따라 연결된 프리미티브를 모은다."""
+    comps = [c for c in data["comps"] if c["type"] == "part" and c.get("des") in parts]
+    points = {tuple(p) for c in comps for p in c["pins"]}
+    wires, changed = [], True
+    while changed:
+        changed = False
+        for w in data["wires"]:
+            if w in wires:
+                continue
+            pts = {(s[i], s[i + 1]) for s in segments(w["line"]) for i in (0, 2)}
+            if pts & points:
+                wires.append(w)
+                points |= pts
+                changed = True
+    flags = [c for c in data["comps"] if c["type"] == "netflag" and {tuple(p) for p in c["pins"]} & points]
+    return comps, flags, wires
+
+
+def union(boxes):
+    return (min(b["minX"] for b in boxes), min(b["minY"] for b in boxes),
+            max(b["maxX"] for b in boxes), max(b["maxY"] for b in boxes))
+
+
+def check(comps, flags, wires, sheet):
+    issues, stats = [], {}
+    bb = union([c["bbox"] for c in comps + flags] + [w["bbox"] for w in wires])
+    w_, h_ = bb[2] - bb[0], bb[3] - bb[1]
+    stats["bbox"] = [round(v, 1) for v in bb]
+    stats["size"] = [round(w_), round(h_)]
+    stats["area_per_part"] = round(w_ * h_ / max(len(comps), 1))
+
+    tx0, ty0, tx1, ty1 = TITLE_BLOCK
+    gap_x = max(tx0 - bb[2], bb[0] - tx1, 0)
+    gap_y = max(ty0 - bb[3], bb[1] - ty1, 0)
+    stats["title_block_gap"] = round(max(gap_x, gap_y), 1)
+    if gap_x < TITLE_MARGIN and gap_y < TITLE_MARGIN:
+        issues.append(f"L6 타이틀 블록과 간격 {stats['title_block_gap']} < {TITLE_MARGIN}")
+    frame_gap = min(bb[0] - sheet["minX"], bb[1] - sheet["minY"], sheet["maxX"] - bb[2], sheet["maxY"] - bb[3])
+    stats["frame_gap"] = round(frame_gap, 1)
+    if frame_gap < FRAME_MARGIN:
+        issues.append(f"L6 프레임 여백 {frame_gap:.0f} < {FRAME_MARGIN}")
+    if stats["area_per_part"] > MAX_AREA_PER_PART:
+        issues.append(f"L7 밀도: 부품당 면적 {stats['area_per_part']} > {MAX_AREA_PER_PART}")
+
+    total, nseg, vertex = 0, 0, Counter()
+    for w in wires:
+        segs = segments(w["line"])
+        lens = [abs(a - c) + abs(b - d) for a, b, c, d in segs]
+        total += sum(lens)
+        nseg += len(segs)
+        for a, b, c, d in segs:
+            vertex[(a, b)] += 1
+            vertex[(c, d)] += 1
+        # 꺾임 = 가로 세그먼트와 세로 세그먼트가 만나는 꼭짓점 수
+        touch = {}
+        for a, b, c, d in segs:
+            for pt in ((a, b), (c, d)):
+                touch.setdefault(pt, set()).add("H" if b == d else "V")
+        bends = sum(1 for dirs in touch.values() if dirs == {"H", "V"})
+        if bends > MAX_BENDS:
+            issues.append(f"L4 와이어 {w['id']} 꺾임 {bends} > {MAX_BENDS}")
+        if max(lens) > MAX_SEG:
+            issues.append(f"L4 와이어 {w['id']} 세그먼트 {max(lens)} > {MAX_SEG}")
+        if any(v % 5 for v in w["line"]):
+            issues.append(f"L8 와이어 {w['id']} 좌표가 5단위 그리드 밖")
+    stats["wire_total"], stats["wire_segments"] = total, nseg
+    for pt, n in vertex.items():
+        if n >= 4:
+            issues.append(f"R8 4방향 정션 {pt}")
+
+    for c in comps + flags:
+        if c["x"] % 5 or c["y"] % 5:
+            issues.append(f"L8 {c.get('des') or c.get('net')} 좌표가 5단위 그리드 밖")
+    for f in flags:
+        px, py = f["pins"][0]
+        b = f["bbox"]
+        is_gnd = "GND" in (f.get("net") or "")
+        if f["rot"] % 360 != 0 or (is_gnd and b["maxY"] > py + 1) or (not is_gnd and b["minY"] < py - 1):
+            issues.append(f"R3 포트 방향: {f.get('net')} @({px},{py})")
+    # L10: Designator/Value는 부품 오른쪽 또는 오른쪽 아래, LABEL_GAP 이내
+    for c in comps:
+        b = c["bbox"]
+        for lab in c.get("labels", []):
+            t = lab["bbox"]
+            right = 0 <= t["minX"] - b["maxX"] <= LABEL_GAP and t["minY"] < b["maxY"] + LABEL_GAP and t["maxY"] > b["minY"] - LABEL_GAP
+            below_right = 0 <= b["minY"] - t["maxY"] <= LABEL_GAP and t["minX"] >= (b["minX"] + b["maxX"]) / 2 - LABEL_GAP
+            if not (right or below_right):
+                issues.append(f"L10 {c.get('des')} {lab['key']} 라벨이 오른쪽/오른쪽 아래 {LABEL_GAP} 이내가 아님")
+
+    # L5: 가까이 있는 같은 넷 포트는 높이를 맞춘다
+    for i, f in enumerate(flags):
+        for g in flags[i + 1:]:
+            dx, dy = abs(f["x"] - g["x"]), abs(f["y"] - g["y"])
+            if f.get("net") == g.get("net") and 0 < dy <= ALIGN_DY and dx <= ALIGN_DX:
+                issues.append(f"L5 {f.get('net')} 포트 높이 차 {dy}: ({f['x']},{f['y']}) vs ({g['x']},{g['y']})")
+    return issues, stats
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--parts", help="검사할 부품 Designator (쉼표 구분)")
+    a = ap.parse_args()
+    res = execute(OPEN_SCH + DUMP_JS)
+    if not res.get("success"):
+        raise SystemExit(f"조회 실패: {res}")
+    data = res["result"]
+    sheet = next(c["bbox"] for c in data["comps"] if c["type"] == "sheet")
+    if a.parts:
+        comps, flags, wires = select(data, set(a.parts.split(",")))
+    else:
+        comps = [c for c in data["comps"] if c["type"] == "part"]
+        flags = [c for c in data["comps"] if c["type"] == "netflag"]
+        wires = data["wires"]
+    issues, stats = check(comps, flags, wires, sheet)
+    print(json.dumps(stats, ensure_ascii=False))
+    for i in issues:
+        print("  -", i)
+    print(f"위반 {len(issues)}건")
+    raise SystemExit(1 if issues else 0)
+
+
+if __name__ == "__main__":
+    main()
