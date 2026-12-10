@@ -66,7 +66,7 @@
 
 - 대상 앱 bundle id는 `com.easyeda.pro`다. 체크박스는 좌표 클릭이 안 먹을 때가 있으니 `app_ax_find`로 찾은 element_index로 클릭한다.
 - 작업이 끝나면 `app_release`로 잠금을 푼다.
-- 스크린샷은 `app_zoom`으로 회로 영역만 확대해 저장한다(blob 경로를 cp).
+- 스크린샷은 `app_zoom`으로 회로 영역만 확대해 저장한다(blob 경로를 cp). 화면 제어 도구가 없으면 `scripts/sch_snap.py`(회로도·PCB 영역 확대 저장)와 `scripts/pcb_snap.py`를 쓰고, 클릭이 꼭 필요한 GUI 조작은 사용자에게 무엇을 눌러 달라고 구체적으로 요청한다.
 
 ## PCB 배선·실크 스크립트를 짤 때
 

@@ -26,7 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# 적색 LED 근사 모델: 9 mA에서 Vf ≈ 1.97 V (KT-0603R 데이터시트 Vf 1.8~2.4 V @20 mA)
+# 적색 LED 근사 모델: 9 mA에서 Vf ≈ 1.97 V (일반 적색 칩 LED Vf 1.8~2.4 V @20 mA 범위)
 MODELS = {
     "LED": ".model LED_RED D(IS=1e-20 N=1.8 RS=5 BV=5 IBV=10u)",
     "D": ".model D_GEN D(IS=1e-14 N=1 RS=0.1)",
@@ -35,8 +35,16 @@ GROUND_NETS = {"GND", "AGND", "PGND"}
 SI = {"p": "p", "n": "n", "u": "u", "µ": "u", "m": "m", "k": "k", "K": "k", "M": "meg", "G": "g"}
 
 
+RKM = re.compile(r"\s*(\d+)([RpnuµmkKMG])(\d+)\s*(?:[ΩFH]|ohm)?\s*$", re.I)
+
+
 def spice_value(v):
-    """'330Ω', '4.7kΩ', '100nF', '10uH' → SPICE 값 문자열."""
+    """'330Ω', '4.7kΩ', '100nF', '10uH', RKM 표기 '4K7', '1R5', '2M2' → SPICE 값 문자열."""
+    m = RKM.match(v or "")
+    if m:  # 4K7 = 4.7k, 1R5 = 1.5, 2M2 = 2.2meg (R은 소수점만)
+        unit = m.group(2)
+        unit = "" if unit in "Rr" else unit
+        return f"{m.group(1)}.{m.group(3)}" + SI.get(unit, SI.get(unit.lower(), ""))
     m = re.match(r"\s*([0-9.]+)\s*([pnuµmkKMG]?)", v or "")
     if not m:
         raise ValueError(f"값을 해석할 수 없음: {v!r}")

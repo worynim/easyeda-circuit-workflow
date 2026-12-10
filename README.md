@@ -22,11 +22,14 @@ skills/easyeda-circuit-workflow/
     sch_erc.py, sch_layout_check.py   회로도 ERC, 배치 규칙 검사
     easyeda_to_spice.py         EasyEDA 넷리스트 → SPICE (ngspice 실행)
     trace_width.py              IPC-2221 선폭 계산
-    pcb_drc.py, pcb_snap.py     PCB DRC, 층별 스냅샷
+    pcb_drc.py, pcb_snap.py     PCB DRC (위반 있으면 종료 코드 1), 층별 스냅샷
+    sch_snap.py                 회로도·PCB 영역 확대 스냅샷 (화면 제어 도구 없이)
     export_fab.py               Gerber/BOM/좌표 파일 출력
     jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)
     sync_check.py               회로도 넷리스트 ↔ PCB 패드 넷 비교 (importChanges 전후)
     pcb_route_check.py          배선 요약과 PASS/FAIL 검사 (각도, 떠 있는 선, 나뉜 직선, 비아)
+  tests/
+    test_offline.py             EasyEDA 없이 도는 단위 테스트 (python3 -m unittest discover -s tests)
 ```
 
 ## 필요한 것
