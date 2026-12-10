@@ -1,40 +1,38 @@
-# PCB 아트웍 방식 조사 (배선·실크)
+# PCB 아트웍 관례 조사 (배선·실크)
 
-2026-12-10. AI_ChatBot_Board 배선 v2 리뷰("핀에서 애매한 각도로 나온다, 실크가 외곽선과 겹쳐 안 읽힌다, 연결부가 애매하다")를 계기로 조사했다.
-출처는 반도체 회사 문서, EDA 회사·PCB 업체 가이드, 오픈소스 하드웨어 회사 자료다. IPC 원문은 유료라 직접 보지 못했고, 블로그가 IPC를 인용한 부분은 "확인 안 됨"으로 표시했다.
+`pcb-rules.md`의 근거 자료다. 출처는 반도체 회사 문서, EDA 회사·PCB 업체 가이드, 오픈소스 하드웨어 회사 자료다. IPC 원문은 유료라 직접 보지 못했고, 블로그가 IPC를 인용한 부분은 "확인 안 됨"으로 표시했다.
 
-## 1. 결론 먼저: 이 보드에서 바꿀 것
+## 1. 요약: 사람이 손으로 그린 것처럼 보이는 아트웍
 
-| # | 지금 문제 | 바꿀 방식 | 근거 |
+| # | 흔한 문제 | 관례 | 근거 |
 |---|---|---|---|
-| A | 핀에서 바로 대각선으로 나감 (MIC1 SD 핀 등) | **핀에서는 0°/90°로 곧게 먼저 빠지고**, 패드 가장자리에서 일정 거리(≈ 핀 간격의 절반, 1 mm) 뒤에 처음 꺾는다 | Altium SMD Entry / SMD-to-Corner 규칙: 패드 중심에서 곧게 나와 최소 거리 뒤 첫 꺾임 |
-| B | 격자 라우터가 만든 잔 꺾임·지그재그 | 사람이 정한 **경로 계획(채널)** 대로 긴 직선 + 45° 꺾임 1~2회. 같은 방향으로 가는 선은 **나란히 같은 간격**으로 묶는다(버스처럼) | SparkFun·Autodesk: 직선 + 45°, 불필요한 꺾임·루프 제거 |
-| C | 양면에 선이 섞여 GND 면이 조각남 | **윗면에 신호를 주로**, 아랫면은 GND 면 위주. 아랫면 선은 짧은 건너뛰기(hop)만. 굳이 양면을 쓰면 윗면 가로·아랫면 세로처럼 방향을 나눈다 | Altium·MIT·Microchip 2층 보드 가이드 |
-| D | 선이 패드를 관통하거나 핀 사이로 지나감 | 핀 사이 통과 금지(어쩔 수 없을 때만 1개, 중앙으로). 신호가 패드를 "지나쳐" 가지 말고 패드로 **가지를 쳐서** 들어간다 | SparkFun 포럼, 리뷰 지적 |
-| E | Designator가 부품 외곽선·다른 실크와 겹침 | 부품 **외곽선 실크 밖**, 패드·비아·다른 글자와 겹치지 않게. 읽는 방향은 **두 가지만(0°, 90°)** | Cadence·JLCPCB·Altium 실크 가이드 |
-| F | 모듈 이름·핀 이름 표시가 약함 | 커넥터·헤더에는 **핀 이름**, 모듈에는 이름, 배터리에는 +/−, 보드 이름·버전 1곳 | Adafruit·Hackaday·DigiKey |
-| G | 티어드롭 없음 | 스루홀 핀·비아에 티어드롭(이 보드는 고속 신호가 없어 부작용 없음) | IPC-2221A 권장(인용 자료 기준), Altium |
+| A | 핀에서 바로 대각선으로 나감 | SMD 핀에서는 0°/90°로 곧게 먼저 빠지고, 패드 가장자리에서 약 1 mm 뒤에 처음 꺾는다(스루홀은 예외) | Altium SMD Entry / SMD-to-Corner 규칙 |
+| B | 자동 라우터의 잔 꺾임·지그재그 | **경로 계획(채널)** 대로 긴 직선 + 45° 꺾임 1~2회. 같은 방향 선은 **나란히 같은 간격**으로 묶는다(버스처럼) | SparkFun·Autodesk |
+| C | 양면에 선이 섞여 GND 면이 조각남 | 신호는 한 면에, 다른 면은 GND 면 위주. 반대면 선은 짧은 건너뛰기만. 굳이 양면을 쓰면 윗면 가로·아랫면 세로처럼 방향을 나눈다 | Altium·MIT·Microchip 2층 가이드 |
+| D | 선이 패드를 스쳐 지나감 | 패드로 **가지를 쳐서** 들어간다. 핀 사이 통과는 간격이 충분할 때만 | SparkFun 포럼 |
+| E | Designator가 외곽선·다른 실크와 겹침 | 부품 **외곽선 실크 밖**, 패드·비아·다른 글자와 겹치지 않게. 읽는 방향은 한두 가지(0°, 90°)로 | Cadence·JLCPCB·Altium |
+| F | 모듈 이름·핀 이름 표시가 없음 | 커넥터·헤더에 **핀 이름**, 모듈에 이름, 전원에 +/−, 보드 이름·버전 1곳 | Adafruit·Hackaday·DigiKey |
+| G | 티어드롭 없음 | 스루홀 핀·비아에 티어드롭(고속 신호가 없는 보드는 부작용 없음) | IPC-2221A 권장(인용 자료 기준), Altium |
 
 ## 2. 반도체 회사 문서
 
-### Espressif — ESP32-C3 하드웨어 설계 가이드 (PCB Layout Design)
-- 4층을 권장하지만 2층도 허용. 2층이면 **신호와 부품은 윗면, 아랫면은 GND**.
-- RF, 크리스털, 칩 아래는 GND 면을 끊지 않는다. (이 보드는 SuperMini 모듈이라 해당 부분은 모듈 안에 있다. 모듈 안테나 아래·앞쪽에는 구리·부품을 두지 않는 것이 공통 권장.)
-- 다른 칩 가이드(C2)는 UART 같은 신호선을 GND 구리로 감싸고 GND 비아로 꿰매라고 한다.
+### Espressif — 무선 MCU 하드웨어 설계 가이드 (PCB Layout Design)
+- 4층을 권장하지만 2층도 허용. 2층이면 **신호와 부품은 한 면, 다른 면은 GND**.
+- RF, 크리스털, 칩 아래는 GND 면을 끊지 않는다. 모듈을 쓰면 이 부분은 모듈 안에 있다. 모듈 안테나 아래·앞쪽에는 구리·부품을 두지 않는 것이 공통 권장이다.
+- UART 같은 신호선을 GND 구리로 감싸고 GND 비아로 꿰매라고 권한다.
 
 ### TI
 - SLVA959 (스위칭 전원 레이아웃 모범 사례): 큰 전류 경로 부품을 먼저 배치·배선, 조용한 곳에 제어부, GND는 안정된 기준이 되게.
-- 2층 보드 관련 TI 데이터시트 레이아웃 항목: 디커플링 C는 윗면에, 비아 없이 연결. 느린 제어 신호는 아랫면·비아 허용.
-- 클래스 D 앰프 노트(SLAA896 등): 스위칭 노드(스피커 출력) 면적을 작게, 전원 핀 → 디커플링 → GND 경로를 짧고 굵게.
+- 2층 보드 레이아웃 공통: 디커플링 C는 IC와 같은 면에, 비아 없이 연결. 느린 제어 신호는 반대면·비아 허용.
+- 클래스 D 앰프(SLAA896 등): 스위칭 노드(스피커 출력) 면적을 작게, 전원 핀 → 디커플링 → GND 경로를 짧고 굵게.
 
-### Analog Devices (MAX98357A 제조사)
-- MAX98357A는 필터 없이 스피커를 바로 구동(filterless). 출력선(OUTP/OUTN)은 짧게, 서로 나란히.
+### Analog Devices
+- 필터 없는(filterless) 클래스 D 앰프 출력선은 짧게, +/− 두 선을 서로 나란히.
 - "Staying Well Grounded"(Analog Dialogue): 별 모양 접지(star ground)보다 **끊기지 않은 GND 면**이 현실적이다.
-- 이 보드는 앰프가 모듈(M1)이므로 우리가 그리는 것은 VIN·GND·I2S 3선. VIN과 GND는 나란히 짧게, 앰프 GND 귀환이 MCU 쪽 GND 경로를 지나가지 않게 한다.
+- 앰프·모터 드라이버처럼 큰 전류를 쓰는 부하는 전원과 GND를 나란히 짧게 잇고, 그 GND 귀환 전류가 MCU·아날로그 쪽 GND 경로를 지나가지 않게 한다.
 
-### TDK InvenSense — INMP441
-- 데이터시트에 PCB 설계 항목이 있지만 칩 랜드 패턴 이야기다(우리는 모듈 사용).
-- 평가 보드는 0.1 µF 바이패스 C 하나만 둔다. I2S 선은 짧게, 스위칭·클럭 노이즈에서 멀게(3자 자료).
+### 디지털 MEMS 마이크 (I2S/PDM)
+- 평가 보드는 대개 0.1 µF 바이패스 C 하나만 둔다. 데이터·클럭 선은 짧게, 스위칭·클럭 노이즈에서 멀게.
 
 ## 3. 유명 보드·오픈소스 하드웨어 회사의 모양
 
@@ -58,27 +56,15 @@
 
 - 패드·비아와 선이 만나는 곳을 넓혀 드릴 어긋남(breakout) 때 연결이 끊기지 않게 한다. 기계적 응력에도 강해진다.
 - IPC-2221A가 신뢰성 방법으로 권한다(Altium·PCBWay 인용).
-- 고속·임피던스 제어 선에서는 임피던스가 바뀌니 주의. 이 보드는 해당 없음 → **모든 스루홀 핀과 비아에 넣는다**.
-
-## 6. 이 보드에 적용할 배선 계획 (다음 단계 제안)
-
-격자 자동 라우터는 연결은 되지만 모양이 사람 손 배선처럼 정돈되지 않는다. 다음처럼 바꾸는 것을 제안한다.
-1. **경로 계획을 먼저 정한다**: 넷마다 "어느 핀에서 어느 방향으로 나와 어느 통로로 간다"를 표로 적고, 그 통로(채널)를 지나는 선들을 나란히 묶는다.
-2. 핀 출구는 0°/90° 직선으로 1 mm 이상, 그다음 45° 꺾임. 한 선의 꺾임은 2~3회 이하.
-3. 윗면 신호 위주, 아랫면은 GND 면 + 짧은 건너뛰기. 아랫면 SMD(C1, D1, R1, R2, C2, C3)는 짧은 아랫면 선만.
-4. 전원(BAT, VSYS)은 최단 경로로 먼저, 앰프 VIN–GND는 나란히.
-5. 실크는 마지막에: Designator는 외곽선 밖 0°/90°, 헤더에 핀 이름, 모듈 이름, 배터리 +/−, 보드 이름·버전.
-6. 티어드롭은 EasyEDA 메뉴(Tools → Teardrop)로 마지막에.
+- 고속·임피던스 제어 선에서는 임피던스가 바뀌니 주의. 고속 신호가 없는 보드는 **모든 스루홀 핀과 비아에 넣는다**.
 
 ## 출처
 
-- Espressif ESP32-C3 PCB Layout Design: https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c3/pcb-layout-design.html
-- Espressif ESP32-C2 PCB Layout Design: https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c2/pcb-layout-design.html
+- Espressif PCB Layout Design (ESP32-C3 예): https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c3/pcb-layout-design.html
+- Espressif PCB Layout Design (ESP32-C2 예): https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c2/pcb-layout-design.html
 - TI SLVA959B 레이아웃 모범 사례: https://www.ti.com/document-viewer/lit/html/SLVA959B/GUID-6DD955E8-D335-46E1-8D60-031CDD9B0408
 - TI SLAA896 (클래스 D 레이아웃): https://ti.com/lit/pdf/slaa896
-- ADI MAX98357A: https://www.analog.com/en/products/max98357a.html
 - ADI Staying Well Grounded: https://www.analog.com/en/resources/analog-dialogue/articles/staying-well-grounded.html
-- TDK INMP441: https://invensense.tdk.com/digital/inmp441
 - Altium SMD Entry 규칙: https://altium.com/documentation/altium-designer/pcb-smt-rule-smd-entry
 - Altium 2층 GND 면: https://resources.altium.com/p/understanding-ground-planes-your-two-layer-pcb
 - MIT PCB 수업 자료: https://pcb.mit.edu/lectures/recitations/IAP2026PCBClassRecitation05.pdf
