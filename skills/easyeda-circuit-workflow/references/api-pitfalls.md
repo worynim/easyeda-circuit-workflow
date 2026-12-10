@@ -68,18 +68,13 @@
 - 작업이 끝나면 `app_release`로 잠금을 푼다.
 - 스크린샷은 `app_zoom`으로 회로 영역만 확대해 저장한다(blob 경로를 cp).
 
-## PCB 자동 배선·실크 (AI_ChatBot_Board에서 배움)
+## PCB 배선·실크 스크립트를 짤 때
 
-- 새로 만든 비아는 DRC에서 연결 안 됨으로 나올 때가 있다. 비아를 5 mil 움직였다 되돌리면 연결 정보가 갱신된다(`route_apply.py`에 포함).
-- 격자 라우터의 패드 중심 연결선은 다른 넷과의 간격을 따로 검사해야 한다. 안 하면 Track-to-Track 간격 오류가 난다.
-- 넷 순서에 따라 갇히는 연결이 생긴다. 실패한 연결을 앞으로 옮겨 다시 배선하는 반복(최대 10회)으로 해결했다.
-- 티어드롭 생성 API는 없다. Tools → Teardrop 메뉴(UI)로 넣는다. 화면이 잠겨 있으면 못 한다.
-- `pcb_PrimitiveAttribute.modify(id,{x,y,rotation,fontSize,lineWidth,alignMode})`로 Designator를 옮기고 `pcb_Primitive.getPrimitivesBBox`로 겹침을 검사한다. 모듈 이름은 `pcb_PrimitiveString.create(layer 3|4, x, y, text, 'default', 40, 6, 5, 0, false, 0, layer===4, false)`.
-- 층별 스냅샷: `pcb_Layer.setLayerVisible(L, true)`(나머지 숨김) 후 `getCurrentRenderedAreaImage`, 끝나면 모든 층을 다시 보이게 한다.
-
-## 계획 배선·실크 자동 배치 (AI_ChatBot_Board v3)
-
-- 격자 A* 자동 배선 대신 `pcb_build/plan_route.py` 방식을 쓴다: 넷마다 꺾는 점 목록을 사람이 정하고, 스크립트는 각도(0/45/90)·간격·외곽·몸체 금지 구역·비아-패드 간격만 검사한 뒤 `route_out.json`으로 낸다. 적용은 `route_apply.py`.
-- 실크 겹침 검사는 부품 외곽선 실크를 API로 못 얻으므로, 모듈 Designator 숨김 + 작은 부품 Designator를 보드 밖으로 치운 상태에서 **실크층만 찍은 그림**(윗면 3+11, 아랫면 4+11)을 만들고, 보라색 외곽선으로 mil 좌표를 맞춰 픽셀로 겹침을 본다(`41_silk_prep.js` → `pcb_snap.py` → `silk_place.py` → `42_silk_apply.js`). 패드·비아·선·다른 글자·작은 부품 bbox도 장애물.
-- 모듈 이름 글자는 시작점에서 160 mil 안에서만 찾는다. 멀리 가면 엉뚱한 부품 이름처럼 보인다(MIC1 글자가 M1 핀 옆에 붙었던 일).
-- EasyEDA 상단 메뉴(Tools 등)는 웹 메뉴라 app_menu에 없고, 배경 클릭으로는 열리지 않는다. 티어드롭은 전체 화면 제어나 사용자가 직접 Tools → Teardrop.
+- 새로 만든 비아는 DRC에서 연결 안 됨으로 나올 때가 있다. 비아를 5 mil 움직였다 되돌리면 연결 정보가 갱신된다.
+- 배선 적용 스크립트는 넷마다 꺾는 점 목록(계획 배선, `pcb-rules.md` W15)을 받아 `pcb_PrimitiveLine.create`로 만든다. 적용 전에 각도(0/45/90)·다른 넷과의 간격·외곽·몸체 금지 구역·비아-패드 간격을 스크립트로 검사한다. 패드 중심까지 잇는 마지막 선도 간격 검사에 넣는다. 안 하면 Track-to-Track 간격 오류가 난다.
+- 격자 라우터를 직접 쓴다면 넷 순서에 따라 갇히는 연결이 생긴다. 실패한 연결을 앞으로 옮겨 다시 배선하는 반복으로 풀 수 있다. 다만 결과 모양은 W15에 맞게 다시 정리해야 한다.
+- 티어드롭 생성 API는 없다. Tools → Teardrop 메뉴(UI)로 넣는다. EasyEDA 상단 메뉴는 웹 메뉴라 `app_menu`에 없고 배경 클릭으로도 열리지 않는다. 전체 화면 제어나 사용자가 직접 한다.
+- Designator 이동: `pcb_PrimitiveAttribute.modify(id,{x,y,rotation,fontSize,lineWidth,alignMode})`. 겹침 검사: `pcb_Primitive.getPrimitivesBBox`. 보드 글자: `pcb_PrimitiveString.create(layer 3|4, x, y, text, 'default', 40, 6, 5, 0, false, 0, layer===4, false)`.
+- 층별 스냅샷: `pcb_Layer.setLayerVisible(L, true)`(나머지 숨김) 후 `getCurrentRenderedAreaImage`. 끝나면 모든 층을 다시 보이게 한다. `scripts/pcb_snap.py`가 이것을 한다.
+- 부품 외곽선 실크는 API로 좌표를 얻을 수 없다. 실크 겹침을 검사하려면 Designator를 잠시 숨긴(또는 보드 밖으로 치운) 상태에서 **실크층만 찍은 그림**(윗면 3+11, 아랫면 4+11)을 만들고, 보드 외곽선으로 mil 좌표와 픽셀을 맞춘 뒤 글자 후보 위치를 픽셀로 검사한다. 패드·비아·선·다른 글자도 장애물로 넣는다.
+- 모듈 이름 글자는 해당 부품 가까이(약 4 mm 안)에서만 자리를 찾는다. 멀리 가면 다른 부품 이름처럼 보인다.
