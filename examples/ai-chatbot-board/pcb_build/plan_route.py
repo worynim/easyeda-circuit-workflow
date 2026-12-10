@@ -4,7 +4,7 @@
 자동 라우터(route.py) 대신 쓴다. v8 규칙 (사용자 리뷰 반영):
 - 신호선은 부품이 많은 아랫면에만. 윗면은 GND 면을 넓게 유지하고, 엇갈림은 비아로 짧게 넘는다
 - 신호선(I2S_WS·BCLK)은 왼쪽 가장자리, MIC_SD·BTN·AMP_DIN은 오른쪽 가장자리로 돌려 전원선과 엇갈리지 않게 한다
-- 사각 패드에는 45°로 들어가지 않는다(패드 축 방향으로 곧게). 모든 선분은 0°/45°/90°
+- SMD 사각 패드에는 45°로 들어가지 않는다(패드 축 방향으로 곧게). 스루홀 패드는 사각이어도 예외. 모든 선분은 0°/45°/90°
 - 윗면 선: 배터리선(가장자리를 따라), U3 패드 출구, 비아로 넘는 짧은 구간(3V3, VSYS→M1.7, AMP_DIN, BTN 스위치 입구)
 검사: 다른 넷 구리와 간격 CLR, 보드 외곽 EDGE, U3·SW2 몸체 아래 윗면 금지, 비아-패드 간격.
 단위 mil, y는 위쪽 +. 층 1 윗면, 2 아랫면.
@@ -211,16 +211,16 @@ def main():
             if in_keepout(L, x, y, hw) and min(math.hypot(x - p["x"], y - p["y"]) for p in pads.values()) > 60:
                 errs.append(f"몸체 아래 {t['net']} ({x:.0f},{y:.0f})")
                 break
-    # 사각 패드에는 축 방향으로만 들어간다 (45° 진입 금지)
+    # SMD 사각 패드에는 축 방향으로만 들어간다 (45° 진입 금지). 스루홀 패드는 사각이어도 예외 (W20)
     for t in tracks:
         a, b = t["a"], t["b"]
         if abs(a[0] - b[0]) < 0.01 or abs(a[1] - b[1]) < 0.01:
             continue
         for p in pads.values():
             g = p["geom"]
-            if g[0] == "rect" and t["layer"] in p["layers"] and any(
+            if g[0] == "rect" and not p.get("th") and t["layer"] in p["layers"] and any(
                     abs(q[0] - p["x"]) <= g[1] and abs(q[1] - p["y"]) <= g[2] for q in (a, b)):
-                errs.append(f"사각 패드 45° 진입 {t['net']} {a}->{b}")
+                errs.append(f"SMD 사각 패드 45° 진입 {t['net']} {a}->{b}")
     for net, x, y in vias:
         if in_keepout(1, x, y, VIA_D / 2):
             errs.append(f"몸체 아래 비아 {net} ({x},{y})")

@@ -77,7 +77,8 @@ def load_pads():
         else:
             geom = ("circle", max(shape[1:]) / 2)
         layers = (1, 2) if p["layer"] == 12 else (p["layer"],)
-        pads[f'{p["d"]}.{p["n"]}'] = dict(x=p["x"], y=p["y"], net=p["net"], geom=geom, layers=layers, comp=p["d"])
+        pads[f'{p["d"]}.{p["n"]}'] = dict(x=p["x"], y=p["y"], net=p["net"], geom=geom, layers=layers, comp=p["d"],
+                                         th=p["layer"] == 12)
     return pads
 
 

@@ -11,6 +11,9 @@
   B 떠 있는 끝  선 끝이 같은 넷의 다른 선·비아·패드에 닿지 않는 것 (선 조각, 덜 이어진 선)
   C 나뉜 직선  같은 넷·층·폭의 두 선이 한 점에서 일직선으로 이어지는데 그 점에 다른 것이 없음 (하나로 합칠 수 있음)
   D 비아    비아가 같은 넷의 선이나 패드에 닿지 않는 것 (GND 스티칭 비아는 면에 붙으므로 GND는 제외)
+  E 꺾임    같은 넷·층의 두 선이 패드·비아 없이 만나는 점에서 90° 이하로 꺾이는 것 (W1).
+            A는 선분 하나의 각도만 보므로 0°+90° 두 선이 만드는 직각은 A로 잡히지 않는다
+  F 사각 패드 진입  SMD 사각 패드에 45° 선이 붙은 것 (W20). 스루홀 패드(둥근·사각 모두)는 예외
 
 끊긴 넷(연결 안 됨)은 이 스크립트가 아니라 pcb_drc.py의 DRC 위반 목록으로 판정한다.
 단위는 mil (선·비아·패드 getter 기준). 레이어: 1 Top, 2 Bottom, 12 Multi(스루홀).
@@ -74,6 +77,10 @@ def angle_ok(a, b):
     return min(ang, 45 - ang) <= ANGLE_TOL
 
 
+def axis_aligned(a, b):
+    return abs(a[0] - b[0]) < TOL or abs(a[1] - b[1]) < TOL
+
+
 def direction(a, b):
     dx, dy = b[0] - a[0], b[1] - a[1]
     n = math.hypot(dx, dy) or 1
@@ -82,7 +89,7 @@ def direction(a, b):
 
 def check(d):
     lines, vias, pads = d["lines"], d["vias"], d["pads"]
-    issues = {"A": [], "B": [], "C": [], "D": []}
+    issues = {"A": [], "B": [], "C": [], "D": [], "E": [], "F": []}
 
     def touching(pt, layer, net, skip_id):
         """pt에 닿는 같은 넷의 물체 목록 (선 끝, 선 중간, 비아, 패드)."""
@@ -119,6 +126,21 @@ def check(d):
                     v = direction(m["a"], m["b"])
                     if abs(abs(u[0] * v[0] + u[1] * v[1]) - 1) < 1e-4:
                         issues["C"].append(f"{tag} + 다음 선")
+                if l["id"] < m["id"]:
+                    corner = l[end]
+                    far_l = l["b"] if end == "a" else l["a"]
+                    far_m = m["b"] if dist(corner, m["a"]) <= TOL else m["a"]
+                    u, v = direction(corner, far_l), direction(corner, far_m)
+                    inner = math.degrees(math.acos(max(-1.0, min(1.0, u[0] * v[0] + u[1] * v[1]))))
+                    if inner <= 90 + ANGLE_TOL:
+                        issues["E"].append(f"{tag} 끝 {end.upper()} 꺾임 {inner:.0f}°")
+            for h in others:
+                if h[0] != "pad":
+                    continue
+                p = h[1]
+                shape = (p.get("pad") or [""])[0]
+                if p["layer"] in (1, 2) and str(shape).upper() == "RECT" and not axis_aligned(l["a"], l["b"]):
+                    issues["F"].append(f"{tag} → {p['des']}.{p['n']}")
 
     for v in vias:
         if v["net"] in STITCH_NETS:
@@ -147,7 +169,8 @@ def summary(d):
                 "layers": sorted(s["layers"]), "widths_mm": sorted(s["widths"])} for n, s in sorted(nets.items())}
 
 
-NAMES = {"A": "각도 0/45/90°", "B": "떠 있는 선 끝", "C": "나뉜 직선", "D": "떠 있는 비아"}
+NAMES = {"A": "각도 0/45/90°", "B": "떠 있는 선 끝", "C": "나뉜 직선", "D": "떠 있는 비아",
+         "E": "90° 이하 꺾임", "F": "SMD 사각 패드 45° 진입"}
 
 
 def main():
