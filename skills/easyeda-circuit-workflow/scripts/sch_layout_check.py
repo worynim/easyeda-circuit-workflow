@@ -4,6 +4,7 @@
 사용법:
   python3 scripts/sch_layout_check.py                 # 페이지 전체
   python3 scripts/sch_layout_check.py --parts J1,R1,D1 # 지정 부품 + 연결된 와이어/플래그만
+  python3 scripts/sch_layout_check.py --json          # 통계와 위반 목록을 JSON으로
 
 검사 항목: 타이틀 블록/프레임 여백(L6), 와이어 길이·꺾임(L4), 밀도(L7),
 같은 넷 포트 높이 정렬(L5), 라벨 위치(L10), 5단위 그리드(L8), 전원/GND 포트 방향(R3), 4방향 정션(R8),
@@ -23,6 +24,12 @@ MAX_BENDS, MAX_SEG = 1, 100
 MAX_AREA_PER_PART = 6000
 LABEL_GAP = 10  # 라벨과 부품 bbox 사이 최대 거리
 ALIGN_DY, ALIGN_DX = 30, 150  # 3그리드 이내 높이 차, 가로 150 이내면 같은 높이로 맞춘다
+GROUND_NAMES = {"VSS", "VEE", "0V", "COM"}  # 이름에 GND가 없어도 접지 기호로 그리는 넷
+
+
+def is_ground(net):
+    n = (net or "").upper()
+    return "GND" in n or n in GROUND_NAMES or n.startswith("VSS")
 
 DUMP_JS = """
 const out = { comps: [], wires: [] };
@@ -126,7 +133,7 @@ def check(comps, flags, wires, sheet):
     for f in flags:
         px, py = f["pins"][0]
         b = f["bbox"]
-        is_gnd = "GND" in (f.get("net") or "")
+        is_gnd = is_ground(f.get("net"))
         if f["rot"] % 360 != 0 or (is_gnd and b["maxY"] > py + 1) or (not is_gnd and b["minY"] < py - 1):
             issues.append(f"R3 포트 방향: {f.get('net')} @({px},{py})")
     # L10: Designator/Value는 부품 오른쪽 또는 오른쪽 아래, LABEL_GAP 이내
@@ -193,6 +200,7 @@ def wire_checks(comps, flags, wires, shrink=2):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--parts", help="검사할 부품 Designator (쉼표 구분)")
+    ap.add_argument("--json", action="store_true", help="통계와 위반 목록을 JSON으로")
     a = ap.parse_args()
     res = execute(OPEN_SCH + DUMP_JS)
     if not res.get("success"):
@@ -206,10 +214,13 @@ def main():
         flags = [c for c in data["comps"] if c["type"] == "netflag"]
         wires = data["wires"]
     issues, stats = check(comps, flags, wires, sheet)
-    print(json.dumps(stats, ensure_ascii=False))
-    for i in issues:
-        print("  -", i)
-    print(f"위반 {len(issues)}건")
+    if a.json:
+        print(json.dumps({"stats": stats, "issues": issues}, ensure_ascii=False, indent=2))
+    else:
+        print(json.dumps(stats, ensure_ascii=False))
+        for i in issues:
+            print("  -", i)
+        print(f"위반 {len(issues)}건")
     raise SystemExit(1 if issues else 0)
 
 

@@ -22,7 +22,7 @@ description: EasyEDA Pro로 회로도를 그리고, 부품 선정(JLCPCB 재고�
 - 부품을 고를 때: `references/part-selection.md`
 - 회로를 검토할 때: `references/design-checklist.md`
 
-스크립트는 이 스킬의 `scripts/`에 있다. 사용자 프로젝트에 같은 이름의 사본(`scripts/`, `sim/`)이 있으면 그쪽을 써도 된다.
+스크립트는 이 스킬의 `scripts/`에 있다. 아래 명령의 `scripts/...`는 **이 SKILL.md가 있는 폴더 기준 경로**다. 다른 작업 폴더에서 실행할 때는 스킬 폴더의 절대 경로를 붙인다(예: `python3 <스킬 폴더>/scripts/pcb_drc.py`). 스크립트끼리는 자기 폴더에서 `eda_exec.py`를 찾으므로 어디서 실행해도 된다. 사용자 프로젝트에 같은 이름의 사본(`scripts/`, `sim/`)이 있으면 그쪽을 써도 된다.
 
 ## 0. 연결 확인
 
@@ -61,7 +61,7 @@ python3 scripts/eda_exec.py 'return await eda.dmt_Project.getCurrentProjectInfo(
    python3 scripts/sch_erc.py                          # ERC, 0건이어야 함
    python3 scripts/sch_layout_check.py --parts U1,R1,C1  # 배치 규칙 L4–L10, L12, L15, R3, R8
    ```
-8. 스크린샷을 확대해서 눈으로 확인한다(`app_zoom`). 자동 검사가 못 잡는 겹침과 어색함을 본다. "겹침 없음"이라고 쓰기 전에 글자를 하나씩 읽어 본다.
+8. 스크린샷을 확대해서 눈으로 확인한다(`scripts/sch_snap.py`로 영역을 지정해 저장하거나 화면 제어 도구의 확대 기능). 자동 검사가 못 잡는 겹침과 어색함을 본다. "겹침 없음"이라고 쓰기 전에 글자를 하나씩 읽어 본다.
 9. **회로 체크리스트**(`references/design-checklist.md`)를 돈다. D1–D12 규칙 검사 다음에 넷리스트를 다시 읽으며 의미 검토(TX/RX, 핀 기능, 로직 레벨)를 한다.
 
 사용자가 직접 그린 부분은 건드리지 않는다. 검사에서 걸리더라도 보고만 한다. 사용자가 손으로 고친 회로도나 배치를 이어서 작업할 때는 **먼저 현재 상태(부품 위치, 와이어, 라벨)를 읽어 기록**하고 그 위에서 고친다. 작업 범위 밖의 배치는 그대로 둔다.

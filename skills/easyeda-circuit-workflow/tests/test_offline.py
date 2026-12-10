@@ -1,0 +1,127 @@
+"""EasyEDA 없이 돌아가는 단위 테스트. 스크립트의 순수 함수만 검사한다.
+
+실행: python3 -m unittest discover -s tests   (스킬 폴더에서)
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+
+import easyeda_to_spice as spice  # noqa: E402
+import pcb_route_check as route  # noqa: E402
+import pcb_snap  # noqa: E402
+import sch_layout_check as layout  # noqa: E402
+import sch_snap  # noqa: E402
+import sync_check  # noqa: E402
+import trace_width  # noqa: E402
+
+
+class SpiceValue(unittest.TestCase):
+    def test_plain(self):
+        for v, want in [("330Ω", "330"), ("4.7kΩ", "4.7k"), ("100nF", "100n"), ("10uH", "10u"),
+                        ("1M", "1meg"), ("1m", "1m"), ("10k", "10k"), ("470R", "470")]:
+            self.assertEqual(spice.spice_value(v), want, v)
+
+    def test_rkm(self):
+        for v, want in [("4K7", "4.7k"), ("4k7", "4.7k"), ("1R5", "1.5"), ("2M2", "2.2meg"), ("4n7", "4.7n")]:
+            self.assertEqual(spice.spice_value(v), want, v)
+
+    def test_bad(self):
+        with self.assertRaises(ValueError):
+            spice.spice_value("NC")
+
+
+class SnapJs(unittest.TestCase):
+    def test_layers_shown_then_restored(self):
+        js = pcb_snap.build_js([1, 3, 11, 12])
+        self.assertIn("setLayerVisible([1, 3, 11, 12], true)", js)  # 지정 층만 보이고 나머지는 숨김
+        self.assertIn("finally { await eda.pcb_Layer.setLayerVisible(); }", js)  # 실패해도 모든 층 복구
+
+    def test_no_layers(self):
+        self.assertNotIn("setLayerVisible", pcb_snap.build_js([]))
+
+    def test_sch_region(self):
+        js = sch_snap.build_js([0, 100, 200, 0], open_sch=True)
+        self.assertIn("openDocument", js)
+        self.assertIn("zoomToRegion(0,200,100,0)", js)
+
+
+class Ground(unittest.TestCase):
+    def test_names(self):
+        for n in ("GND", "AGND", "PGND", "VSS", "VSSA", "vss"):
+            self.assertTrue(layout.is_ground(n), n)
+        for n in ("+5V", "VCC", "VDD", "3V3", ""):
+            self.assertFalse(layout.is_ground(n), n)
+
+
+def line(i, net, a, b, layer=1, w=10):
+    return {"id": i, "net": net, "layer": layer, "a": list(a), "b": list(b), "w": w}
+
+
+def pad(des, n, net, x, y, layer=1, shape=("RECT", 40, 40)):
+    return {"des": des, "n": n, "net": net, "x": x, "y": y, "layer": layer, "pad": list(shape)}
+
+
+class RouteCheck(unittest.TestCase):
+    def test_clean_45(self):
+        d = {"lines": [line("1", "N", (0, 0), (100, 0)), line("2", "N", (100, 0), (200, 100))],
+             "vias": [], "pads": [pad("R1", 1, "N", 0, 0), pad("R2", 1, "N", 200, 100, layer=12)]}
+        self.assertFalse(any(route.check(d).values()))
+
+    def test_right_angle_and_bad_angle(self):
+        d = {"lines": [line("1", "N", (0, 0), (100, 0)), line("2", "N", (100, 0), (100, 100)),
+                       line("3", "M", (0, 300), (100, 330))],
+             "vias": [], "pads": [pad("R1", 1, "N", 0, 0), pad("R2", 1, "N", 100, 100),
+                                  pad("R3", 1, "M", 0, 300), pad("R4", 1, "M", 100, 330)]}
+        issues = route.check(d)
+        self.assertEqual(len(issues["E"]), 1)
+        self.assertEqual(len(issues["A"]), 1)
+
+    def test_dangling_end_and_via(self):
+        d = {"lines": [line("1", "N", (0, 0), (100, 0))],
+             "vias": [{"id": "v", "net": "S", "x": 500, "y": 500, "d": 24}],
+             "pads": [pad("R1", 1, "N", 0, 0)]}
+        issues = route.check(d)
+        self.assertEqual(len(issues["B"]), 1)
+        self.assertEqual(len(issues["D"]), 1)
+
+    def test_smd_rect_45_entry(self):
+        d = {"lines": [line("1", "N", (0, 0), (100, 100))], "vias": [],
+             "pads": [pad("R1", 1, "N", 0, 0), pad("J1", 1, "N", 100, 100, layer=12)]}
+        self.assertEqual(len(route.check(d)["F"]), 1)  # SMD만 걸리고 스루홀(12)은 예외
+
+
+def comp(des, uid, pins):
+    return {"props": {"Designator": des, "Unique ID": uid},
+            "pinInfoMap": {str(i): {"number": n, "net": net} for i, (n, net) in enumerate(pins)}}
+
+
+class SyncCheck(unittest.TestCase):
+    def test_same(self):
+        sch = {"components": {"a": comp("R1", "u1", [("1", "A"), ("2", "B")])}}
+        pcb = [{"des": "R1", "uid": "u1", "pins": [["1", "A"], ["2", "B"]]}]
+        out = sync_check.compare(sch, pcb)
+        self.assertFalse(any(out.values()))
+
+    def test_renamed_and_missing(self):
+        sch = {"components": {"a": comp("R1", "u1", [("1", "VIN"), ("2", "B")]), "b": comp("C1", "u2", [("1", "B")])}}
+        pcb = [{"des": "R1", "uid": "u1", "pins": [["1", "$1N5"], ["2", "B"]]}]
+        out = sync_check.compare(sch, pcb)
+        self.assertEqual(out["missing_on_pcb"], ["C1"])
+        self.assertEqual(out["renamed_nets"], [{"sch": "VIN", "pcb": "$1N5"}])
+
+
+class TraceWidth(unittest.TestCase):
+    def test_reference_widths(self):
+        # pcb-rules.md 참고값: 1 A ≈ 0.30 mm, 3 A ≈ 1.37 mm (외층 1 oz, ΔT 10 °C)
+        self.assertAlmostEqual(trace_width.ipc2221_width_mm(1.0), 0.30, delta=0.02)
+        self.assertAlmostEqual(trace_width.ipc2221_width_mm(3.0), 1.37, delta=0.05)
+
+    def test_floor(self):
+        self.assertEqual(trace_width.design_width_mm(0.001, kind="signal")[-1], 0.25)
+        self.assertEqual(trace_width.design_width_mm(0.001, kind="power")[-1], 0.4)
+
+
+if __name__ == "__main__":
+    unittest.main()
