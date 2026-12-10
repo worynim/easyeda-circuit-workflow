@@ -13,15 +13,15 @@ import argparse
 import base64
 import sys
 
-from eda_exec import execute, OPEN_SCH
+from eda_exec import execute, open_sch_js
 
 CAPTURE = """const b = await eda.dmt_EditorControl.getCurrentRenderedAreaImage(); if(!b) return {err:'no image'};
 const buf = new Uint8Array(await b.arrayBuffer()); let s=''; for (let i=0;i<buf.length;i+=8192) s+=String.fromCharCode(...buf.subarray(i,i+8192));
 return {data:btoa(s)};"""
 
 
-def build_js(region=None, open_sch=False):
-    js = OPEN_SCH if open_sch else ""
+def build_js(region=None, open_sch=False, page=None):
+    js = open_sch_js(page) if open_sch or page else ""
     if region:
         x1, y1, x2, y2 = region
         js += (f"await eda.dmt_EditorControl.zoomToRegion({x1},{x2},{y1},{y2});"
@@ -34,11 +34,12 @@ def main():
     ap.add_argument("out", help="저장할 PNG 경로")
     ap.add_argument("region", nargs="?", help="왼쪽,위,오른쪽,아래")
     ap.add_argument("--sch", action="store_true", help="회로도 첫 페이지를 활성화한 뒤 찍는다")
+    ap.add_argument("--page", help="이 회로도 시트(번호 또는 이름)를 열고 찍는다")
     a = ap.parse_args()
     region = [float(v) for v in a.region.split(",")] if a.region else None
     if region and len(region) != 4:
         sys.exit("영역은 왼쪽,위,오른쪽,아래 네 값이다.")
-    r = execute(build_js(region, a.sch))
+    r = execute(build_js(region, a.sch, a.page))
     if not r.get("success") or "err" in (r.get("result") or {}):
         sys.exit(str(r)[:500])
     open(a.out, "wb").write(base64.b64decode(r["result"]["data"]))
