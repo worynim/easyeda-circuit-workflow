@@ -10,12 +10,12 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SKILL = os.path.join(HERE, "..", "..", "..", "skills", "easyeda-circuit-workflow", "scripts")
+SKILL = os.path.join(HERE, "..", "scripts")
 sys.path.insert(0, SKILL)
 from eda_exec import execute  # noqa: E402
 
 # 크기를 잴 글자 (작은 부품 Designator + 모듈·보드 표시)
-TEXTS = ["C1", "C2", "C3", "D1", "R1", "R2", "SW1", "SW2", "OLED1 0.96\" OLED", "U3 TP4056 USB-C", "MIC1",
+TEXTS = ["C1", "C2", "C3", "D1", "R1", "R2", "SW1", "SW2", "OLED1 0.96\" OLED", "U3 TP4056 USB-C", "MIC1", "INMP441",
          "J1 BAT", "+", "-", "U1 ESP32-C3 SuperMini", "M1 MAX98357A", "AI ChatBot v1"]
 
 
