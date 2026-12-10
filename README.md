@@ -5,10 +5,6 @@ AI가 그린 회로도·PCB를 사람이 리뷰하며 지적받은 내용을 규
 
 > 스킬 문서는 한국어로 쓰여 있습니다. (Skill documents are written in Korean.)
 
-| 배선 v2 (자동 라우터) | 배선 v4 (계획 배선 + 실크 정리 + GND 스티칭) |
-|---|---|
-| ![v2](examples/ai-chatbot-board/images/AI_ChatBot_Board_pcb_top_v2.png) | ![v4](examples/ai-chatbot-board/images/AI_ChatBot_Board_pcb_top_v4.png) |
-
 ## 무엇이 들어 있나
 
 ```
