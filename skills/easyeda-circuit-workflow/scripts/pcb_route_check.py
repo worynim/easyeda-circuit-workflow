@@ -29,7 +29,10 @@
 
 요약에는 넷별 선·비아 수와, 층별 GND 아닌 구리 길이(W16 "반대면 구리 길이")가 나온다.
 끊긴 넷(연결 안 됨)은 이 스크립트가 아니라 pcb_drc.py의 DRC 위반 목록으로 판정한다.
-단위는 mil (선·비아·패드 getter 기준). 레이어: 1 Top, 2 Bottom, 11 Board Outline, 12 Multi(스루홀).
+단위는 mil (선·비아·패드 getter 기준). 레이어: 1 Top, 2 Bottom, 11 Board Outline, 12 Multi(스루홀),
+15–44 내층 1–30 (4층 보드면 15 = 2층, 16 = 3층). 덤프에는 구리층 목록(copperLayers)과
+EasyEDA에 등록한 차동 쌍(diffPairs)도 들어간다.
+고속·차동 쌍 검사는 pcb_hs_check.py가 이 덤프로 한다.
 """
 import argparse
 import json
@@ -51,7 +54,7 @@ for (const l of await eda.pcb_PrimitiveLine.getAll()) {
   const layer = l.getState_Layer();
   const a = [l.getState_StartX(), l.getState_StartY()], b = [l.getState_EndX(), l.getState_EndY()];
   if (layer === 11) { out.outline.push(a, b); continue; }
-  if (layer !== 1 && layer !== 2) continue;
+  if (layer !== 1 && layer !== 2 && !(layer >= 15 && layer <= 44)) continue;  // 윗면·아랫면·내층 1–30
   out.lines.push({ id: l.getState_PrimitiveId(), net: l.getState_Net() || "", layer, a, b, w: l.getState_LineWidth() });
 }
 try {
@@ -75,6 +78,13 @@ out.fills = [];
 for (const q of (await eda.pcb_PrimitivePoured.getAll()) || [])
   for (const f of (q.getState_PourFills() || []))
     if (f.fill && f.path) out.fills.push({ pour: q.getState_PourPrimitiveId(), layer: q.getState_Layer(), path: f.path.getSource() });
+out.copperLayers = [];
+try { for (const L of (await eda.pcb_Layer.getAllLayers()) || [])
+  if (L.id === 1 || L.id === 2 || (L.id >= 15 && L.id <= 44))
+    out.copperLayers.push({ id: L.id, name: L.name, type: L.type, status: L.layerStatus }); } catch (e) {}
+out.diffPairs = [];
+try { for (const p of (await eda.pcb_Drc.getAllDifferentialPairs()) || [])
+  out.diffPairs.push({ name: p.name, p: p.positiveNet, n: p.negativeNet }); } catch (e) {}
 return out;
 """
 
@@ -382,14 +392,18 @@ def summary(d):
 
 def layer_summary(d):
     """W16: 층별 GND 아닌 구리 길이. 짧은 쪽이 'GND 면 쪽(반대면)'이고 그 길이가 반대면 구리 길이다."""
-    by = {1: 0.0, 2: 0.0}
+    by, inner = {1: 0.0, 2: 0.0}, {}
     for l in d["lines"]:
         if l["net"] not in STITCH_NETS:
-            by[l["layer"]] = by.get(l["layer"], 0.0) + dist(l["a"], l["b"]) / MM
+            tgt = by if l["layer"] in (1, 2) else inner
+            tgt[l["layer"]] = tgt.get(l["layer"], 0.0) + dist(l["a"], l["b"]) / MM
     signal_vias = sum(1 for v in d["vias"] if v["net"] not in STITCH_NETS)
     minor = min(by, key=by.get)
-    return {"top_mm": round(by[1], 1), "bottom_mm": round(by[2], 1), "gnd_side": "top" if minor == 1 else "bottom",
-            "opposite_side_copper_mm": round(by[minor], 1), "signal_vias": signal_vias}
+    out = {"top_mm": round(by[1], 1), "bottom_mm": round(by[2], 1), "gnd_side": "top" if minor == 1 else "bottom",
+           "opposite_side_copper_mm": round(by[minor], 1), "signal_vias": signal_vias}
+    if inner:  # 4층 이상: 내층 구리 길이 (GND 면 층에 선이 있으면 M3 위반 후보)
+        out["inner_mm"] = {f"L{k}": round(v, 1) for k, v in sorted(inner.items())}
+    return out
 
 
 NAMES = {"A": "각도 0/45/90°", "B": "떠 있는 선 끝", "C": "나뉜 직선", "D": "떠 있는 비아",
@@ -426,7 +440,10 @@ def main():
         for n, s in summ.items():
             print(f"{n:<16} {s['lines']:>4} {s['len_mm']:>7} {s['vias']:>4}  {s['layers']!s:<5} {s['widths_mm']}")
         print(f"\n층별 GND 아닌 구리: 윗면 {lay['top_mm']} mm / 아랫면 {lay['bottom_mm']} mm, "
-              f"GND 면 쪽({lay['gnd_side']}) 구리 {lay['opposite_side_copper_mm']} mm, 신호 비아 {lay['signal_vias']}개 (W16)\n")
+              f"GND 면 쪽({lay['gnd_side']}) 구리 {lay['opposite_side_copper_mm']} mm, 신호 비아 {lay['signal_vias']}개 (W16)")
+        if lay.get("inner_mm"):
+            print(f"내층 GND 아닌 구리: {lay['inner_mm']} — 4층 이상은 W16 대신 high-speed-rules.md M 규칙 (GND 면 층에는 선 없음)")
+        print()
         for k, name in NAMES.items():
             state = "SKIP" if k in skipped else ("PASS" if not issues[k] else "FAIL")
             print(f"{k} {name:<14} {state} ({len(issues[k])})")
