@@ -27,9 +27,14 @@ skills/easyeda-circuit-workflow/
     export_fab.py               Gerber/BOM/좌표 파일 출력
     jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)
     sync_check.py               회로도 넷리스트 ↔ PCB 패드 넷 비교 (importChanges 전후)
-    pcb_route_check.py          배선 요약과 PASS/FAIL 검사 (각도, 떠 있는 선, 나뉜 직선, 비아, 떠 있는 구리)
+    pcb_route_check.py          배선 요약과 PASS/FAIL 검사 A–J (각도, 떠 있는 선, 꺾임, SMD 진입·출구, 간격, 비아-패드, 외곽, 떠 있는 구리)
+    pcb_geom.py                 패드 모양(회전한 사각·타원)과 거리 계산 (검사 스크립트 공용)
+    pcb_plan_route.py           계획 배선 JSON 검사 + GND 스티칭 비아 → route_out.json
+    pcb_route_apply.py          route_out.json 을 EasyEDA에 그림
+    pcb_silk_place.py           실크 글자 자리 찾기와 적용 (Pillow 필요)
+    bom_audit.py                BOM 일괄 점검 (LCSC 번호, 재고, Basic/Extended, 로딩비, 한 면 조립)
   tests/
-    test_offline.py             EasyEDA 없이 도는 단위 테스트 (python3 -m unittest discover -s tests)
+    test_offline.py, test_checks.py   EasyEDA 없이 도는 단위 테스트 (python3 -m unittest discover -s tests)
 ```
 
 ## 필요한 것
@@ -37,7 +42,7 @@ skills/easyeda-circuit-workflow/
 - EasyEDA Pro (V4.x에서 확인)
 - 공식 [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill)과 그 안의 브리지 서버, EasyEDA 확장 "Run API Gateway"
   (이 저장소에는 포함하지 않습니다. 해당 저장소의 설치 방법을 따르세요.)
-- Python 3, (선택) ngspice
+- Python 3, (선택) ngspice, (선택) Pillow: 실크 자동 배치용 `pip install pillow`
 
 연결 순서: 브리지 서버를 먼저 켜고(`node <easyeda-api-skill>/scripts/bridge-server.mjs`) EasyEDA를 실행합니다. 자세한 내용은 `references/api-pitfalls.md`의 "연결" 절에 있습니다.
 

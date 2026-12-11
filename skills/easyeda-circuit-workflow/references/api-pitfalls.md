@@ -57,7 +57,7 @@
 | Designator | `pcb_PrimitiveAttribute.modify(id, {x, y, rotation:0})`. 기준점은 왼쪽 아래(alignMode 3) |
 | 트랙 | `pcb_PrimitiveLine.create(net, layer, x1, y1, x2, y2, widthMil)`. 45° 꺾임은 대각선 세그먼트로 직접 만든다 |
 | GND 폴리곤 | `pcb_PrimitivePour.create("GND", 2, poly)` → `rebuildAllCopperRegions()` |
-| 채우기 조각 | 채운 결과는 `pcb_PrimitivePoured.getAll()` → `getState_PourFills()`(조각마다 `fill`, `path.getSource()`)로 읽는다. 섬 유지 옵션은 pour의 `getState_PreserveSilos()`. `pcb_route_check.py` 검사 G가 이것으로 떠 있는 구리를 찾는다(W28). 이 덤프는 easyeda-api-skill 레퍼런스대로 작성했고, 실제 보드에서 처음 돌릴 때 조각 수가 화면과 맞는지 한 번 확인한다 |
+| 채우기 조각 | 채운 결과는 `pcb_PrimitivePoured.getAll()` → `getState_PourFills()`(조각마다 `fill`, `path.getSource()`)로 읽는다. 섬 유지 옵션은 pour의 `getState_PreserveSilos()`. `pcb_route_check.py` 검사 K가 이것으로 떠 있는 구리를 찾는다(W28). 이 덤프는 easyeda-api-skill 레퍼런스대로 작성했고, 실제 보드에서 처음 돌릴 때 조각 수가 화면과 맞는지 한 번 확인한다 |
 | DRC | `pcb_Drc.check(true,false,true)`. 세 번째 인자가 true면 개수가 아니라 **위반 목록**이 온다. `pcb_drc.py`가 목록을 한 줄씩 출력하니 보고서에는 이 목록을 표로 넣는다 |
 | 자동 배선 | 내장 API `pcb_Document.autoRouting(props)`, 백그라운드용 `startAutoRouting`이 있다(easyeda-api-skill 레퍼런스). 기본 절차에는 쓰지 않는다(`pcb-rules.md` 메모) |
 | 넷 이름 | `pcb_Net.getAllNetsName()`. `$`로 시작하는 이름은 회로도에서 이름을 붙이지 않은 넷이다 |
@@ -72,10 +72,10 @@
 ## PCB 배선·실크 스크립트를 짤 때
 
 - 새로 만든 비아는 DRC에서 연결 안 됨으로 나올 때가 있다. 비아를 5 mil 움직였다 되돌리면 연결 정보가 갱신된다.
-- 배선 적용 스크립트는 넷마다 꺾는 점 목록(계획 배선, `pcb-rules.md` W15)을 받아 `pcb_PrimitiveLine.create`로 만든다. 적용 전에 각도(0/45/90)·다른 넷과의 간격·외곽·몸체 금지 구역·비아-패드 간격을 스크립트로 검사한다. 패드 중심까지 잇는 마지막 선도 간격 검사에 넣는다. 안 하면 Track-to-Track 간격 오류가 난다.
+- 배선 적용 스크립트는 넷마다 꺾는 점 목록(계획 배선, `pcb-rules.md` W15)을 받아 `pcb_PrimitiveLine.create`로 만든다. `scripts/pcb_plan_route.py`(검사)와 `scripts/pcb_route_apply.py`(적용)가 이것을 한다. 적용 전에 각도(0/45/90)·다른 넷과의 간격·외곽·몸체 금지 구역·비아-패드 간격을 스크립트로 검사한다. 패드 중심까지 잇는 마지막 선도 간격 검사에 넣는다. 안 하면 Track-to-Track 간격 오류가 난다.
 - 격자 라우터를 직접 쓴다면 넷 순서에 따라 갇히는 연결이 생긴다. 실패한 연결을 앞으로 옮겨 다시 배선하는 반복으로 풀 수 있다. 다만 결과 모양은 W15에 맞게 다시 정리해야 한다.
 - 티어드롭 생성 API는 없다. Tools → Teardrop 메뉴(UI)로 넣는다. EasyEDA 상단 메뉴는 웹 메뉴라 `app_menu`에 없고 배경 클릭으로도 열리지 않는다. 전체 화면 제어나 사용자가 직접 한다.
-- Designator 이동: `pcb_PrimitiveAttribute.modify(id,{x,y,rotation,fontSize,lineWidth,alignMode})`. 겹침 검사: `pcb_Primitive.getPrimitivesBBox`. 보드 글자: `pcb_PrimitiveString.create(layer 3|4, x, y, text, 'default', 40, 6, 5, 0, false, 0, layer===4, false)`.
-- 층별 스냅샷: `pcb_Layer.setLayerVisible(L, true)`(나머지 숨김) 후 `getCurrentRenderedAreaImage`. 끝나면 모든 층을 다시 보이게 한다. `scripts/pcb_snap.py`가 이것을 한다.
-- 부품 외곽선 실크는 API로 좌표를 얻을 수 없다. 실크 겹침을 검사하려면 Designator를 잠시 숨긴(또는 보드 밖으로 치운) 상태에서 **실크층만 찍은 그림**(윗면 3+11, 아랫면 4+11)을 만들고, 보드 외곽선으로 mil 좌표와 픽셀을 맞춘 뒤 글자 후보 위치를 픽셀로 검사한다. 패드·비아·선·다른 글자도 장애물로 넣는다.
+- Designator 이동: `pcb_PrimitiveAttribute.modify(id,{x,y,rotation,fontSize,lineWidth,alignMode})`. 겹침 검사: `pcb_Primitive.getPrimitivesBBox`. 보드 글자: `pcb_PrimitiveString.create(layer 3|4, x, y, text, 'default', 40, 6, 5, 0, false, 0, false, false)`. 아랫면(4) 글자도 mirror 인자는 false로 둔다. EasyEDA가 아랫면 층에서 스스로 뒤집으므로 true로 주면 두 번 뒤집힌다.
+- 층별 스냅샷: `pcb_Layer.setLayerVisible([층...], true)` 후 `getCurrentRenderedAreaImage`. 두 번째 인자는 "켜기"가 아니라 **"지정하지 않은 층 숨기기"**다. 끝나면 인자 없이 `setLayerVisible()`로 모든 층을 다시 보이게 한다. `scripts/pcb_snap.py`가 이것을 한다.
+- 부품 외곽선 실크는 API로 좌표를 얻을 수 없다. 실크 겹침을 검사하려면 Designator를 잠시 숨긴(또는 보드 밖으로 치운) 상태에서 **실크층만 찍은 그림**(윗면 3+11, 아랫면 4+11)을 만들고, 보드 외곽선으로 mil 좌표와 픽셀을 맞춘 뒤 글자 후보 위치를 픽셀로 검사한다. 패드·비아·선·다른 글자도 장애물로 넣는다. `scripts/pcb_silk_place.py`가 준비·촬영·자리 찾기·적용을 한 번에 하고, 자리를 못 찾은 글자는 원래 자리로 되돌린다.
 - 모듈 이름 글자는 해당 부품 가까이(약 4 mm 안)에서만 자리를 찾는다. 멀리 가면 다른 부품 이름처럼 보인다.

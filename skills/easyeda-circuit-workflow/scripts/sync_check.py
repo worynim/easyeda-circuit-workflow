@@ -4,6 +4,7 @@
 사용법:
   python3 scripts/sync_check.py           # 차이를 출력. 차이가 있으면 종료 코드 1
   python3 scripts/sync_check.py --json
+  python3 scripts/sync_check.py --page 1 --pcb 2   # 회로도·PCB가 여럿일 때 (번호 또는 이름, eda_exec.py --docs)
 
 - 반영 전: 무엇이 바뀔지 본다. 반영 후: 차이가 0이어야 한다.
 - 같은 Designator가 "PCB에 없음"과 "PCB에만 있음"에 함께 나오면 회로도와 PCB의 Unique ID가 달라
@@ -18,15 +19,12 @@ import argparse
 import json
 import sys
 
-from eda_exec import execute
+from eda_exec import execute, open_pcb_js, open_sch_js
 
 DUMP_JS = """
-const before = await eda.dmt_SelectControl.getCurrentDocumentInfo();
-const pg = (await eda.dmt_Schematic.getAllSchematicPagesInfo())[0];
-await eda.dmt_EditorControl.openDocument(pg.uuid);
 const sch = JSON.parse(await eda.sch_Netlist.getNetlist("JLCEDA") || "{}");
-const pcbInfo = (await eda.dmt_Pcb.getAllPcbsInfo())[0];
-await eda.dmt_EditorControl.openDocument(pcbInfo.uuid);
+__OPEN_PCB__
+const pcbInfo = __pcb;
 const pcb = [];
 for (const c of await eda.pcb_PrimitiveComponent.getAll()) {
   const pins = await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId()) || [];
@@ -141,8 +139,12 @@ def report(out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--page", help="회로도 시트 번호(1부터) 또는 이름. 그 시트가 속한 회로도의 넷리스트를 쓴다")
+    ap.add_argument("--pcb", help="PCB 번호(1부터) 또는 이름")
     a = ap.parse_args()
-    res = execute(DUMP_JS)
+    js = ("const before = await eda.dmt_SelectControl.getCurrentDocumentInfo();" + open_sch_js(a.page)
+          + DUMP_JS.replace("__OPEN_PCB__", open_pcb_js(a.pcb)))
+    res = execute(js)
     if not res.get("success"):
         sys.exit(f"조회 실패: {str(res)[:500]}")
     data = res["result"]

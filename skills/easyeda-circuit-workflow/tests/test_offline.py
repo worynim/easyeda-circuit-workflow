@@ -100,15 +100,15 @@ class RouteCheck(unittest.TestCase):
              "fills": [{"pour": "p", "layer": 2, "path": sq(0, 0)},        # 패드+비아 2개: 통과
                        {"pour": "p", "layer": 2, "path": sq(500, 500)},    # 비아 1개: 한 점
                        {"pour": "p", "layer": 2, "path": [sq(1000, 0), sq(1040, 40)]}]}  # 구멍 있는 섬
-        g = route.check(d)["G"]
-        self.assertEqual(len(g), 2)
-        self.assertIn("한 점", g[0])
-        self.assertIn("섬", g[1])
+        k = route.check(d)["K"]
+        self.assertEqual(len(k), 2)
+        self.assertIn("한 점", k[0])
+        self.assertIn("섬", k[1])
 
     def test_pour_keep_islands(self):
         d = {"lines": [], "pads": [], "vias": [],
              "pours": [{"id": "p", "net": "GND", "layer": 2, "keepIslands": True}], "fills": []}
-        self.assertEqual(len(route.check(d)["G"]), 1)
+        self.assertEqual(len(route.check(d)["K"]), 1)
 
 
 def comp(des, uid, pins):
