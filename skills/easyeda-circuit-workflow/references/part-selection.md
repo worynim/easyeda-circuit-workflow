@@ -23,6 +23,7 @@ python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resista
 2. 고른 C 번호로 EasyEDA 라이브러리에서 부품을 찾는다: `eda.lib_Device.getByLcscIds(["C25744"])`.
 3. 놓은 뒤 속성(`Supplier Part` 등)에 C 번호가 남았는지 다시 읽는다.
 4. jlcsearch에 접속이 안 되면 JLCPCB 부품 페이지에서 재고·분류·가격을 직접 확인한다.
+5. 회로도가 끝나면 `python3 scripts/bom_audit.py --pcb`로 전체를 한 번에 점검한다: C 번호 누락, 사용자 부품 번호(C99…, 모듈), 재고 0, Basic/Preferred/Extended 수와 예상 로딩비, SMD 양면 여부.
 
 ## 기본 선택 관례
 

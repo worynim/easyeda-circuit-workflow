@@ -113,6 +113,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("netlist", nargs="?", help="JLCEDA 넷리스트 JSON 파일")
     ap.add_argument("--fetch", action="store_true", help="브릿지에서 현재 회로도 넷리스트를 받아온다")
+    ap.add_argument("--page", help="--fetch 때 열 회로도 시트 번호(1부터) 또는 이름. 그 회로도의 넷리스트를 받는다")
     ap.add_argument("--save-netlist", help="받아온 넷리스트 JSON 저장 경로")
     ap.add_argument("--vsrc", action="append", default=[], help="NET=전압 (예: +5V=5)")
     ap.add_argument("-o", "--output", required=True, help="출력 .cir 경로")
@@ -120,13 +121,9 @@ def main():
     a = ap.parse_args()
 
     if a.fetch:
-        from eda_exec import execute
+        from eda_exec import execute, open_sch_js
         # 회로도 페이지가 활성 상태여야 넷리스트가 나온다 (PCB가 열려 있으면 빈 문자열)
-        res = execute(
-            "const pg = (await eda.dmt_Schematic.getAllSchematicPagesInfo())[0];"
-            "await eda.dmt_EditorControl.openDocument(pg.uuid);"
-            'return await eda.sch_Netlist.getNetlist("JLCEDA");'
-        )
+        res = execute(open_sch_js(a.page) + 'return await eda.sch_Netlist.getNetlist("JLCEDA");')
         if not res.get("success"):
             sys.exit(f"넷리스트 가져오기 실패: {res}")
         raw = res["result"]

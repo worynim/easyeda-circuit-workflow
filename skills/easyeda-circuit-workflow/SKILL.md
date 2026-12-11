@@ -61,6 +61,7 @@ python3 scripts/eda_exec.py 'return await eda.dmt_Project.getCurrentProjectInfo(
    python3 scripts/sch_erc.py                          # ERC, 0건이어야 함
    python3 scripts/sch_layout_check.py --parts U1,R1,C1  # 배치 규칙 L4–L10, L12, L15, R3, R8
    ```
+   시트가 여러 장이면 `--page <번호|이름>`이나 `--all-pages`를 쓴다. 시트·PCB 목록은 `python3 scripts/eda_exec.py --docs`로 본다. 회로도·PCB를 읽는 다른 스크립트도 `--page`, `--pcb`를 받는다.
 8. 스크린샷을 확대해서 눈으로 확인한다(`scripts/sch_snap.py`로 영역을 지정해 저장하거나 화면 제어 도구의 확대 기능). 자동 검사가 못 잡는 겹침과 어색함을 본다. "겹침 없음"이라고 쓰기 전에 글자를 하나씩 읽어 본다.
 9. **회로 체크리스트**(`references/design-checklist.md`)를 돈다. D1–D12 규칙 검사 다음에 넷리스트를 다시 읽으며 의미 검토(TX/RX, 핀 기능, 로직 레벨)를 한다.
 
@@ -96,6 +97,12 @@ ngspice가 필요하다. 지원 소자는 R/C/L/D/LED뿐이다. 넷별 전류는
    ```
    설계 폭은 max(IPC-2221 폭(전류×여유), 하한)이다. 여유는 평균·전형 전류면 ×2, 이미 모든 부하의 피크를 더한 최악값이면 ×1이다. 하한은 신호 0.25 mm, 전원·GND 0.4 mm다.
 5. **배선은 자동 라우터 결과를 그대로 쓰지 않는다.** 넷마다 핀 출구 방향과 통로를 표로 정하고(계획 배선), 스크립트로 각도·간격·외곽·몸체 금지 구역을 검사한 뒤 적용한다(W15, `api-pitfalls.md`의 "PCB 배선·실크 스크립트").
+   ```bash
+   python3 scripts/pcb_route_check.py --save pcb_dump.json                          # 패드·외곽 덤프
+   python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json  # 계획 JSON 검사 + GND 스티칭 비아
+   python3 scripts/pcb_route_apply.py route_out.json                                # 통과한 계획만 적용
+   ```
+   계획 JSON 형식은 `pcb_plan_route.py` 머리말에 있다. 사용자가 손으로 고친 배선이 있으면 `--with-existing`(장애물로 포함)과 `pcb_route_apply.py --nets`(지울 넷 한정)로 범위를 좁힌다.
    - 꺾임은 45°만 쓴다. 90°와 예각 꺾임은 쓰지 않는다(W1).
    - **SMD 패드**에서는 0°/90°로 곧게 나온 뒤 45°로 꺾는다. **스루홀 패드는 사각이어도 예외**라서 바로 45°로 나가도 된다(W12, W20).
    - 신호선은 가능한 한 가장 짧은 경로로 그린다. 돌아가면 이유를 적는다(W23).
@@ -109,15 +116,21 @@ ngspice가 필요하다. 지원 소자는 R/C/L/D/LED뿐이다. 넷별 전류는
    - 티어드롭은 API가 없어 EasyEDA Tools → Teardrop 메뉴로 넣는다.
 6. 실크는 배선이 끝난 뒤 정리한다. 부품 외곽선 실크·패드·비아·선·다른 글자와 겹치지 않게 두고, 읽는 방향은 0°로 통일한다(S2). 글자는 부품이 달린 면의 실크층에 둔다(S5). Designator는 오른쪽(아래)를 우선한다. 모듈에는 이름, 커넥터에는 극성·핀 이름을 적는다. 겹침 검사는 실크층만 찍은 그림으로 한다(`pcb-rules.md`의 S 규칙, `api-pitfalls.md`).
    ```bash
+   python3 scripts/pcb_silk_place.py [silk.json] --dry-run  # 글자 자리 계산만 (되돌림)
+   python3 scripts/pcb_silk_place.py [silk.json]            # 자리 찾기 + 적용 (Pillow 필요)
    python3 scripts/pcb_snap.py review/top.png 1,3,11,12     # 층별 스냅샷 (윗면)
    ```
 7. 배선 검사와 DRC를 돌린다. 연결·끊김 판정은 스크린샷이 아니라 이 결과로 한다.
    ```bash
-   python3 scripts/pcb_route_check.py   # 넷별 선·비아 수, 각도, 떠 있는 선 조각, 나뉜 직선, 90° 꺾임, SMD 사각 패드 45° 진입 → PASS/FAIL
+   python3 scripts/pcb_route_check.py   # A–J: 각도, 떠 있는 끝·비아, 나뉜 직선, 꺾임·T 분기 예각, SMD 진입·출구, 간격, 비아-패드, 외곽 + 반대면 구리 길이
    python3 scripts/pcb_drc.py           # 저장 + DRC 위반 목록
    ```
    DRC 0건을 확인한다. 예외가 남으면 원인을 적고 사용자에게 처리 방법을 묻는다.
-8. 제조 파일을 출력한다. **주문하거나 업로드하지 않는다.**
+8. BOM을 점검한다: LCSC 번호 누락, 재고, Basic/Extended와 예상 로딩비, 한 면 조립 가능 여부.
+   ```bash
+   python3 scripts/bom_audit.py --pcb
+   ```
+9. 제조 파일을 출력한다. **주문하거나 업로드하지 않는다.**
    ```bash
    python3 scripts/export_fab.py <이름> -o fab
    ```
