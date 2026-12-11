@@ -36,6 +36,7 @@ python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resista
 
 - 부품 값은 살 수 있는 값으로: 저항은 E24, C는 E12 값을 먼저. 저항·C는 JLC Basic 목록에 흔한 값이 많아서, 위 규칙을 따르면 대개 자동으로 지켜진다.
 - JLC 조립을 맡길 때만: 부품은 한 면에(Economic 조립은 한 면만 가능). 피두셜은 지름 1 mm 노출 구리, 마스크 열림 2 mm, 3개, 가장자리에서 3.35 mm 이상. 주문 전 JLCDFM이나 EasyEDA DFM으로 한 번 검사한다.
+- **양면 조립·Standard 조립**: 양면에 SMD가 있거나, Economic에서 안 되는 부품(큰 BGA, 일부 커넥터)이 있으면 Standard 조립이 된다. 이때는 보드 가장자리에 **에지 레일**(보통 위아래 5 mm, 패널 공정용)과 레일 위 피두셜이 필요하다. 비용이 늘어나므로 먼저 한 면 배치로 되는지 본다(`bom_audit.py`의 한 면 조립 확인). 최신 조건은 JLCPCB 안내에서 확인한다.
 
 ## 출처
 

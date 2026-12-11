@@ -57,6 +57,8 @@
 | Designator | `pcb_PrimitiveAttribute.modify(id, {x, y, rotation:0})`. 기준점은 왼쪽 아래(alignMode 3) |
 | 트랙 | `pcb_PrimitiveLine.create(net, layer, x1, y1, x2, y2, widthMil)`. 45° 꺾임은 대각선 세그먼트로 직접 만든다 |
 | GND 폴리곤 | `pcb_PrimitivePour.create("GND", 2, poly)` → `rebuildAllCopperRegions()` |
+| 층 수·내층 | `pcb_Layer.setTheNumberOfCopperLayers(4)`(BETA). 층 ID는 1 윗면, 2 아랫면, 내층 n = 14 + n(4층이면 15·16). 내층 형식은 `pcb_Layer.getAllLayers()`의 `type`: `SIGNAL`(일반 구리, 채우기로 GND 면을 만든다) 또는 `PLANE`(음화 plane 층). PLANE 층은 분할이 채우기 조각으로 안 읽혀서 `pcb_hs_check.py`의 기준면 검사가 "평가 안 됨"이 된다. 검사하려면 내층을 SIGNAL로 두고 GND pour를 깐다. 스택업(prepreg 두께)은 `pcb_Layer.getStackup()`으로 읽고, 제조사 스택업과 같은지 확인한다 |
+| 차동 쌍·등길이 | `pcb_Drc.createDifferentialPair(이름, P넷, N넷)`, `getAllDifferentialPairs()`(→ `{name, positiveNet, negativeNet}`), `createEqualLengthNetGroup(이름, [넷], 색)`, `createNetClass`. 모두 BETA다. 만든 뒤 다시 읽어 확인한다. 쌍 배선 자체(간격 유지)는 EasyEDA의 차동 쌍 배선 도구(Route → Differential Pair)로 하거나 계획 배선으로 두 선을 평행하게 만든다 |
 | 채우기 조각 | 채운 결과는 `pcb_PrimitivePoured.getAll()` → `getState_PourFills()`(조각마다 `fill`, `path.getSource()`)로 읽는다. 섬 유지 옵션은 pour의 `getState_PreserveSilos()`. `pcb_route_check.py` 검사 K가 이것으로 떠 있는 구리를 찾는다(W28). 이 덤프는 easyeda-api-skill 레퍼런스대로 작성했고, 실제 보드에서 처음 돌릴 때 조각 수가 화면과 맞는지 한 번 확인한다 |
 | DRC | `pcb_Drc.check(true,false,true)`. 세 번째 인자가 true면 개수가 아니라 **위반 목록**이 온다. `pcb_drc.py`가 목록을 한 줄씩 출력하니 보고서에는 이 목록을 표로 넣는다 |
 | 자동 배선 | 내장 API `pcb_Document.autoRouting(props)`, 백그라운드용 `startAutoRouting`이 있다(easyeda-api-skill 레퍼런스). 기본 절차에는 쓰지 않는다(`pcb-rules.md` 메모) |
