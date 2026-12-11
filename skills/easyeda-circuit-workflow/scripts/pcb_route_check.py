@@ -23,6 +23,9 @@
   H 간격    다른 넷 구리(선·비아·패드) 사이 가장자리 간격이 --clearance-mm(기본 0.2 mm) 미만 (W4). 패드끼리는 보지 않는다
   I 비아-패드  비아 가장자리와 SMD 패드 가장자리 간격이 --via-pad-mm(기본 0.25 mm) 미만, 또는 패드 안 비아 (W11)
   J 외곽    선·비아가 보드 외곽 bbox에서 --edge-mm(기본 0.3 mm) 안에 있는 것 (W9). 외곽을 못 읽으면 건너뛴다
+  K 떠 있는 구리  채우기(pour) 조각 안에 같은 넷의 패드·비아·선 끝이 2개 미만인 것 (W28).
+            0개면 어디에도 안 닿은 섬, 1개면 한 점에만 닿은 조각. 섬 유지(preserve islands)를 켠 pour도 알린다.
+            채우기를 다시 만든 뒤(rebuildAllCopperRegions) 돌린다. 채우기가 없으면 건너뛴다
 
 요약에는 넷별 선·비아 수와, 층별 GND 아닌 구리 길이(W16 "반대면 구리 길이")가 나온다.
 끊긴 넷(연결 안 됨)은 이 스크립트가 아니라 pcb_drc.py의 DRC 위반 목록으로 판정한다.
@@ -64,6 +67,14 @@ for (const c of await eda.pcb_PrimitiveComponent.getAll())
     out.pads.push({ des: c.getState_Designator(), n: p.getState_PadNumber(), net: p.getState_Net() || "",
       x: p.getState_X(), y: p.getState_Y(), layer: p.getState_Layer(), pad: p.getState_Pad(),
       rot: p.getState_Rotation ? p.getState_Rotation() : 0 });
+out.pours = [];
+for (const p of (await eda.pcb_PrimitivePour.getAll()) || [])
+  out.pours.push({ id: p.getState_PrimitiveId(), net: p.getState_Net() || "", layer: p.getState_Layer(),
+    name: p.getState_PourName ? p.getState_PourName() : "", keepIslands: !!(p.getState_PreserveSilos && p.getState_PreserveSilos()) });
+out.fills = [];
+for (const q of (await eda.pcb_PrimitivePoured.getAll()) || [])
+  for (const f of (q.getState_PourFills() || []))
+    if (f.fill && f.path) out.fills.push({ pour: q.getState_PourPrimitiveId(), layer: q.getState_Layer(), path: f.path.getSource() });
 return out;
 """
 
@@ -118,12 +129,83 @@ def via_r(v):
     return (v.get("d") or 24) / 2
 
 
+def ring_points(src):
+    """EasyEDA 단일 다각형 소스 배열을 꼭짓점 목록으로 바꾼다. 원호·곡선은 끝점만 쓴다(근사)."""
+    if src and src[0] == "R":
+        x, y, w, h = src[1:5]
+        return [(x, y), (x + w, y), (x + w, y - h), (x, y - h)]
+    if src and src[0] == "CIRCLE":
+        cx, cy, r = src[1:4]
+        return [(cx + r * math.cos(k * math.pi / 8), cy + r * math.sin(k * math.pi / 8)) for k in range(16)]
+    pts, nums, skip = [], [], 0
+    for t in src:
+        if isinstance(t, str):
+            nums = []
+            skip = {"ARC": 1, "CARC": 1}.get(t, 0)  # 원호 각도는 건너뛴다
+            continue
+        if skip:
+            skip -= 1
+            continue
+        nums.append(t)
+        if len(nums) == 2:
+            pts.append(tuple(nums))
+            nums = []
+    return pts
+
+
+def rings(src):
+    """getSource() 결과: 단일 다각형이면 [..], 복합이면 [[..], [..]]. 첫째가 바깥, 나머지는 구멍."""
+    if src and isinstance(src[0], list):
+        return [ring_points(r) for r in src]
+    return [ring_points(src)]
+
+
+def inside(pt, poly):
+    x, y = pt
+    c = False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            c = not c
+    return c
+
+
+def in_fill(pt, rs):
+    return bool(rs) and inside(pt, rs[0]) and not any(inside(pt, h) for h in rs[1:])
+
+
+def check_pours(d):
+    """K: 채우기 조각마다 같은 넷 연결점(패드·비아·선 끝) 수를 센다."""
+    out = []
+    pours = {p["id"]: p for p in d.get("pours") or []}
+    for p in pours.values():
+        if p.get("keepIslands"):
+            out.append(f"{p['net']} L{p['layer']} pour {p.get('name') or p['id']}: 섬 유지가 켜져 있음")
+    for f in d.get("fills") or []:
+        p = pours.get(f.get("pour"), {})
+        net, layer = p.get("net", f.get("net", "")), f.get("layer", p.get("layer"))
+        rs = rings(f.get("path") or [])
+        if not rs or len(rs[0]) < 3:
+            continue
+        n = sum(1 for v in d["vias"] if v["net"] == net and in_fill((v["x"], v["y"]), rs))
+        n += sum(1 for q in d["pads"] if q.get("net") == net and q.get("layer", 1) in (layer, 12)
+                 and in_fill((q["x"], q["y"]), rs))
+        n += sum(1 for l in d["lines"] if l["net"] == net and l["layer"] == layer
+                 for e in ("a", "b") if in_fill(l[e], rs))
+        if n < 2:
+            xs, ys = [q[0] for q in rs[0]], [q[1] for q in rs[0]]
+            what = "어디에도 안 닿은 섬" if n == 0 else "한 점에만 닿음"
+            out.append(f"{net} L{layer} 조각 ({min(xs):.0f},{min(ys):.0f})-({max(xs):.0f},{max(ys):.0f}): {what}")
+    return out
+
+
 def check(d, opts=None):
     o = dict(DEFAULTS, **(opts or {}))
     clr, edge, vpg, smd_exit = (o["clearance_mm"] * MM, o["edge_mm"] * MM, o["via_pad_mm"] * MM, o["smd_exit_mm"] * MM)
     lines, vias = d["lines"], d["vias"]
     pads = [Pad.from_dump(p) for p in d["pads"]]
     issues = {k: [] for k in "ABCDEFGHIJ"}
+    issues["K"] = check_pours(d)
 
     def tag_of(l):
         return f"{l['net'] or '(넷 없음)'} L{l['layer']} ({l['a'][0]:.0f},{l['a'][1]:.0f})-({l['b'][0]:.0f},{l['b'][1]:.0f})"
@@ -312,7 +394,7 @@ def layer_summary(d):
 
 NAMES = {"A": "각도 0/45/90°", "B": "떠 있는 선 끝", "C": "나뉜 직선", "D": "떠 있는 비아",
          "E": "90° 이하 꺾임", "F": "SMD 사각 패드 축 밖 진입", "G": "SMD 출구 직진 부족",
-         "H": "구리 간격", "I": "비아-패드 간격", "J": "외곽 여백"}
+         "H": "구리 간격", "I": "비아-패드 간격", "J": "외곽 여백", "K": "떠 있는 구리"}
 
 
 def main():

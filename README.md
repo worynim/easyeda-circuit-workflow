@@ -16,7 +16,7 @@ skills/easyeda-circuit-workflow/
     pcb-artwork-research.md     반도체 회사 앱노트·유명 보드·실크 관례 조사 (출처 포함)
     api-pitfalls.md             EasyEDA API를 쓰며 막혔던 점과 우회법
     part-selection.md           부품 선정 규칙: JLCPCB 재고 → Basic → Preferred → 가격
-    design-checklist.md         회로 검토 체크리스트 D1–D12 (디커플링, 풀업, 스트래핑, 로직 레벨 등)
+    design-checklist.md         회로 검토 체크리스트 D1–D15 (디커플링, 풀업, 스트래핑, 풋프린트, 발열, 시험용 패드 등)
   scripts/
     eda_exec.py                 브리지로 EasyEDA에 JS 실행
     sch_erc.py, sch_layout_check.py   회로도 ERC, 배치 규칙 검사
@@ -27,7 +27,7 @@ skills/easyeda-circuit-workflow/
     export_fab.py               Gerber/BOM/좌표 파일 출력
     jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)
     sync_check.py               회로도 넷리스트 ↔ PCB 패드 넷 비교 (importChanges 전후)
-    pcb_route_check.py          배선 요약과 PASS/FAIL 검사 A–J (각도, 떠 있는 선, 꺾임, SMD 진입·출구, 간격, 비아-패드, 외곽)
+    pcb_route_check.py          배선 요약과 PASS/FAIL 검사 A–J (각도, 떠 있는 선, 꺾임, SMD 진입·출구, 간격, 비아-패드, 외곽, 떠 있는 구리)
     pcb_geom.py                 패드 모양(회전한 사각·타원)과 거리 계산 (검사 스크립트 공용)
     pcb_plan_route.py           계획 배선 JSON 검사 + GND 스티칭 비아 → route_out.json
     pcb_route_apply.py          route_out.json 을 EasyEDA에 그림

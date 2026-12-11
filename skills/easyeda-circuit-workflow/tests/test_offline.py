@@ -91,6 +91,25 @@ class RouteCheck(unittest.TestCase):
              "pads": [pad("R1", 1, "N", 0, 0), pad("J1", 1, "N", 100, 100, layer=12)]}
         self.assertEqual(len(route.check(d)["F"]), 1)  # SMD만 걸리고 스루홀(12)은 예외
 
+    def test_floating_copper(self):
+        sq = lambda x, y: [x, y, "L", x + 100, y, x + 100, y + 100, x, y + 100]  # noqa: E731
+        d = {"lines": [], "pads": [pad("U1", 1, "GND", 20, 20, layer=2)],
+             "vias": [{"id": "v1", "net": "GND", "x": 50, "y": 50, "d": 24},
+                      {"id": "v2", "net": "GND", "x": 520, "y": 520, "d": 24}],
+             "pours": [{"id": "p", "net": "GND", "layer": 2, "keepIslands": False}],
+             "fills": [{"pour": "p", "layer": 2, "path": sq(0, 0)},        # 패드+비아 2개: 통과
+                       {"pour": "p", "layer": 2, "path": sq(500, 500)},    # 비아 1개: 한 점
+                       {"pour": "p", "layer": 2, "path": [sq(1000, 0), sq(1040, 40)]}]}  # 구멍 있는 섬
+        k = route.check(d)["K"]
+        self.assertEqual(len(k), 2)
+        self.assertIn("한 점", k[0])
+        self.assertIn("섬", k[1])
+
+    def test_pour_keep_islands(self):
+        d = {"lines": [], "pads": [], "vias": [],
+             "pours": [{"id": "p", "net": "GND", "layer": 2, "keepIslands": True}], "fills": []}
+        self.assertEqual(len(route.check(d)["K"]), 1)
+
 
 def comp(des, uid, pins):
     return {"props": {"Designator": des, "Unique ID": uid},
