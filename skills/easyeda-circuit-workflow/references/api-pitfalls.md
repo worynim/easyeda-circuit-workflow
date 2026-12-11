@@ -57,6 +57,7 @@
 | Designator | `pcb_PrimitiveAttribute.modify(id, {x, y, rotation:0})`. 기준점은 왼쪽 아래(alignMode 3) |
 | 트랙 | `pcb_PrimitiveLine.create(net, layer, x1, y1, x2, y2, widthMil)`. 45° 꺾임은 대각선 세그먼트로 직접 만든다 |
 | GND 폴리곤 | `pcb_PrimitivePour.create("GND", 2, poly)` → `rebuildAllCopperRegions()` |
+| 채우기 조각 | 채운 결과는 `pcb_PrimitivePoured.getAll()` → `getState_PourFills()`(조각마다 `fill`, `path.getSource()`)로 읽는다. 섬 유지 옵션은 pour의 `getState_PreserveSilos()`. `pcb_route_check.py` 검사 G가 이것으로 떠 있는 구리를 찾는다(W28). 이 덤프는 easyeda-api-skill 레퍼런스대로 작성했고, 실제 보드에서 처음 돌릴 때 조각 수가 화면과 맞는지 한 번 확인한다 |
 | DRC | `pcb_Drc.check(true,false,true)`. 세 번째 인자가 true면 개수가 아니라 **위반 목록**이 온다. `pcb_drc.py`가 목록을 한 줄씩 출력하니 보고서에는 이 목록을 표로 넣는다 |
 | 자동 배선 | 내장 API `pcb_Document.autoRouting(props)`, 백그라운드용 `startAutoRouting`이 있다(easyeda-api-skill 레퍼런스). 기본 절차에는 쓰지 않는다(`pcb-rules.md` 메모) |
 | 넷 이름 | `pcb_Net.getAllNetsName()`. `$`로 시작하는 이름은 회로도에서 이름을 붙이지 않은 넷이다 |
