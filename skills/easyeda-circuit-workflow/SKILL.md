@@ -85,6 +85,8 @@ The block diagram shows power flow and signal flow together. This table is the i
 8. Zoom into screenshots and check by eye (save a region with `scripts/sch_snap.py`, or use the zoom of a screen-control tool). Look for overlaps and awkwardness the automatic checks miss. Before writing "no overlaps", read every piece of text one by one.
 9. Go through the **circuit checklist** (`references/design-checklist.md`). After the D1–D15 rule checks (including footprint cross-check, thermal calculation, and test pads), re-read the netlist for a meaning review (TX/RX, pin functions, logic levels).
 
+**Edit incrementally.** To fix a schematic or PCB, change only what needs changing (move, relabel, replace that part). Never wipe and redraw the whole sheet or board.
+
 Do not touch parts the user drew themselves. Even if a check flags them, only report it. When continuing on a schematic or placement the user edited by hand, **first read and record the current state (part positions, wires, labels)** and edit on top of it. Leave placement outside the scope of work as it is.
 
 **Confirm work results by reading them back.** Do not trust the API's success response or a judgment that "it's done" (`api-pitfalls.md` "Confirming results").
@@ -110,6 +112,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    - Crystal next to the MCU, ESD protection next to the connector (P13, P14).
    - No copper or parts under and in front of a wireless module's antenna (P7).
    - Decide positions while thinking about routing. Sketch the main power paths, and if they tangle, fix the placement first (P9).
+   - **Repeated channels**: place them as strips in signal-flow order (source row → driver row → connector row → edge), equal pitch and rotation, facing pins aligned (P16, P17). Reassign interchangeable pins in the schematic to remove crossings instead of rotating or adding vias (W21), and report the firmware effect. Count ratsnest crossings and total length before the review (P18).
    - **Review a placement screenshot once before routing.**
 4. **Calculate trace width per net from current.** Do not use arbitrary values.
    ```bash
