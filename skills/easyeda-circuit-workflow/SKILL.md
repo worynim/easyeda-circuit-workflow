@@ -112,7 +112,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    - Crystal next to the MCU, ESD protection next to the connector (P13, P14).
    - No copper or parts under and in front of a wireless module's antenna (P7).
    - Decide positions while thinking about routing. Sketch the main power paths, and if they tangle, fix the placement first (P9).
-   - **Repeated channels**: place them as strips in signal-flow order (source row → driver row → connector row → edge), equal pitch and rotation, facing pins aligned (P16, P17). Reassign interchangeable pins in the schematic to remove crossings instead of rotating or adding vias (W21), and report the firmware effect. Count ratsnest crossings and total length before the review (P18).
+   - **Repeated channels**: place them as strips in signal-flow order (source row → driver row → connector row → edge), equal pitch and rotation, facing pins aligned (P16, P17). Reassign interchangeable pins in the schematic to remove crossings instead of rotating or adding vias (W21), and report the firmware effect. Count ratsnest crossings and total length before the review with `scripts/pcb_ratsnest.py` (P18).
    - **Review a placement screenshot once before routing.**
 4. **Calculate trace width per net from current.** Do not use arbitrary values.
    ```bash
