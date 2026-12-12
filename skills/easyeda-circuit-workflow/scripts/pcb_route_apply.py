@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""pcb_plan_route.py가 만든 route_out.json의 선·비아를 EasyEDA PCB에 그린다.
+"""Draw the traces and vias of route_out.json, made by pcb_plan_route.py, into the EasyEDA PCB.
 
-사용법:
-  python3 scripts/pcb_route_apply.py route_out.json             # 기존 배선을 지우고 계획으로 바꾼다
-  python3 scripts/pcb_route_apply.py route_out.json --add-only  # 기존 배선은 두고 더하기만
-  python3 scripts/pcb_route_apply.py route_out.json --nets VSYS,3V3   # 이 넷의 기존 선·비아만 지우고 바꾼다
+Usage:
+  python3 scripts/pcb_route_apply.py route_out.json             # erase existing routing and replace it with the plan
+  python3 scripts/pcb_route_apply.py route_out.json --add-only  # keep existing routing, only add
+  python3 scripts/pcb_route_apply.py route_out.json --nets VSYS,3V3   # erase and replace only these nets' existing traces/vias
 
-- fails가 비어 있지 않으면 적용하지 않는다(--force로 무시할 수 있지만 쓰지 않는 것이 원칙).
-- 지우는 것: 윗면·아랫면 선과 넷이 있는 비아. 넷 없는 비아(고정 구멍 등)와 부품, 붓기(구리 영역)는 그대로 둔다.
-- 사용자가 손으로 고친 배선이 있으면 먼저 pcb_route_check.py --save로 덤프를 남겨 두고, --nets로 범위를 좁힌다.
-- 새 비아는 연결 정보가 바로 갱신되지 않아 DRC가 끊김으로 볼 수 있어, 한 번 5 mil 움직였다 되돌린다(api-pitfalls.md).
-- 적용 뒤에는 pcb_route_check.py와 pcb_drc.py로 다시 확인한다.
+- Does not apply if fails is not empty (--force overrides it, but the principle is not to use it).
+- Erased: top/bottom traces and vias that have a net. Vias without a net (mounting holes, etc.), parts, and pours (copper areas) are left as they are.
+- If there is routing the user edited by hand, first keep a dump with pcb_route_check.py --save, and narrow the scope with --nets.
+- New vias' connection info is not refreshed right away and DRC may see them as open, so they are moved 5 mil and back once (api-pitfalls.md).
+- After applying, check again with pcb_route_check.py and pcb_drc.py.
 """
 import argparse
 import json
@@ -46,18 +46,18 @@ def build_js(r, add_only=False, nets=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("route_out")
-    ap.add_argument("--add-only", action="store_true", help="기존 선·비아를 지우지 않는다")
-    ap.add_argument("--nets", help="이 넷들의 기존 선·비아만 지운다 (쉼표 구분)")
-    ap.add_argument("--force", action="store_true", help="fails가 있어도 적용 (권장하지 않음)")
+    ap.add_argument("--add-only", action="store_true", help="do not erase existing traces/vias")
+    ap.add_argument("--nets", help="erase only these nets' existing traces/vias (comma-separated)")
+    ap.add_argument("--force", action="store_true", help="apply even with fails (not recommended)")
     a = ap.parse_args()
     r = json.load(open(a.route_out))
     if r.get("fails") and not a.force:
-        sys.exit(f"계획 검사 실패 {len(r['fails'])}건: 적용하지 않습니다. pcb_plan_route.py 결과를 먼저 고치세요.")
+        sys.exit(f"Plan check failed with {len(r['fails'])} issue(s): not applying. Fix the pcb_plan_route.py result first.")
     nets = set(a.nets.split(",")) if a.nets else None
     res = execute(build_js(r, a.add_only, nets))
     if not res.get("success"):
-        sys.exit(f"적용 실패: {str(res)[:500]}")
-    print(f"{res['result']}개 만듦. 이제 pcb_route_check.py와 pcb_drc.py로 확인한다.")
+        sys.exit(f"Apply failed: {str(res)[:500]}")
+    print(f"Created {res['result']}. Now check with pcb_route_check.py and pcb_drc.py.")
 
 
 if __name__ == "__main__":

@@ -1,125 +1,125 @@
-# 4층 스택업·고속 신호·차동 쌍 규칙
+# 4-layer stackup, high-speed signal, and differential-pair rules
 
-어떤 보드에도 쓰는 기본 규칙과 업계 관례다. `pcb-rules.md`의 배치·배선·실크 규칙 위에 더한다. 둘이 다르면 이 문서가 고속 넷에 한해 우선한다. 출처는 반도체 회사 레이아웃 가이드(TI SPRAAR7 등), ADI·Altium 자료, PCB 업체 가이드다. 수치는 대표값이다. **칩 데이터시트나 칩 제조사 레이아웃 가이드에 값이 있으면 그 값을 쓴다.**
+Base rules and industry conventions for any board. They add to the placement, routing, and silkscreen rules in `pcb-rules.md`. Where the two differ, this document takes precedence, for high-speed nets only. Sources are semiconductor-vendor layout guides (TI SPRAAR7, etc.), ADI and Altium material, and PCB-fab guides. Numbers are typical values. **If the chip datasheet or the chip vendor's layout guide gives a value, use that value.**
 
-**가장 중요한 원칙: 고속 신호는 선과 그 아래 기준면(리턴 경로)이 한 쌍이다.** 선만 보지 않고, 선 바로 아래 면이 끊기지 않았는지, 층을 바꿀 때 리턴 전류도 함께 건너갈 길이 있는지를 같이 본다.
+**The most important principle: a high-speed signal is a pair made of the trace and the reference plane (return path) under it.** Do not look at the trace alone; also check that the plane directly under the trace is unbroken, and that when changing layers the return current has a way to cross over too.
 
-## 자주 하는 실수와 대응 규칙
+## Common mistakes and the rules that address them
 
-| 실수 | 규칙 |
+| Mistake | Rule |
 |---|---|
-| 클럭 주파수가 낮다고 고속이 아니라고 본다. 실제로는 에지(상승 시간)가 빨라서 긴 선이 반사·방사를 일으킨다 | H1 |
-| 4층인데 2층 감각으로 GND 면(2층)에 선을 그어 면을 가른다 | M3 |
-| 고속 선이 전원면 분할선이나 GND 틈 위를 지나간다 | H2 |
-| 고속 넷이 비아로 층을 바꾸는데 근처에 GND 비아가 없다 | H3 |
-| 2층 기준 선폭을 4층 보드에 그대로 써서 임피던스가 틀린다 | M4, H5 |
-| 차동 쌍을 따로따로 그려 간격이 들쭉날쭉하고, 길이 맞춤을 한쪽 끝에 큰 구불구불로 몰아넣는다 | DP2, DP3 |
-| 차동 쌍 한쪽에만 비아·부품·테스트 포인트를 둔다 | DP5, DP7, H8 |
-| USB Full-speed까지 임피던스 제어가 필요하다고 보드를 과하게 만든다 | DP9 |
+| Assuming a signal is not high-speed because the clock frequency is low. In reality the edge (rise time) is fast, so long traces cause reflection and radiation | H1 |
+| On a 4-layer board, drawing traces on the GND plane (layer 2) with a 2-layer mindset and cutting the plane | M3 |
+| A high-speed trace passes over a power plane split or a GND gap | H2 |
+| A high-speed net changes layers through a via with no GND via nearby | H3 |
+| Using 2-layer trace widths as is on a 4-layer board, so the impedance is wrong | M4, H5 |
+| Drawing a differential pair as separate traces so spacing is uneven, and cramming length matching into one big serpentine at one end | DP2, DP3 |
+| Putting vias, parts, or test points on only one side of a differential pair | DP5, DP7, H8 |
+| Overbuilding the board by thinking even USB Full-speed needs impedance control | DP9 |
 
-## 1. 고속인지 판단
+## 1. Deciding whether it is high-speed
 
-| # | 규칙 |
+| # | Rule |
 |---|---|
-| H1 | **고속 여부는 클럭이 아니라 에지로 정한다.** 대역폭 ≈ 0.35 / 상승 시간. FR-4에서 신호 속도는 약 15 cm/ns(약 6.7 ps/mm, 바깥층은 조금 빠름). 선 길이(mm)가 대략 **25 × 상승 시간(ns)** 이상이면 전송선으로 다룬다: 임피던스 제어, 종단, 기준면 연속(Bogatin·Olney 경험식). 상승 시간은 데이터시트(또는 IBIS 모델)에서 찾는다. 요즘 MCU GPIO 에지는 수 ns라서 수십 mm 넘는 GPIO 선도 해당할 수 있다. 판단 결과는 0.3 요구사항 표에 **고속 넷 목록**(넷, 인터페이스, 목표 임피던스, 길이차 한도)으로 적는다 |
+| H1 | **Decide high-speed by the edge, not the clock.** Bandwidth ≈ 0.35 / rise time. On FR-4, signal speed is about 15 cm/ns (about 6.7 ps/mm; slightly faster on outer layers). If trace length (mm) is roughly **25 × rise time (ns)** or more, treat it as a transmission line: impedance control, termination, reference plane continuity (Bogatin/Olney rule of thumb). Find the rise time in the datasheet (or IBIS model). Modern MCU GPIO edges are a few ns, so GPIO traces over tens of mm may qualify. Record the result in the 0.3 requirements table as a **list of high-speed nets** (net, interface, target impedance, length-mismatch limit) |
 
-**인터페이스별 대표값** (TI SPRAAR7 부록 A, JLCPCB 이더넷 가이드, Altium USB 2.0 글. 칩 가이드 값이 우선)
+**Typical values by interface** (TI SPRAAR7 Appendix A, JLCPCB Ethernet guide, Altium USB 2.0 article. Chip guide values take precedence)
 
-| 인터페이스 | 임피던스 | 쌍 안 길이차 | 선당 비아 | 메모 |
+| Interface | Impedance | Intra-pair mismatch | Vias per trace | Notes |
 |---|---|---|---|---|
-| USB 2.0 Full-speed (12 Mbps) | 제어 불필요 | 습관으로 짝지어 | – | 상승 4–20 ns. 2층에서 짧게 짝지어 그리면 된다(DP9) |
-| USB 2.0 High-speed (480 Mbps) | 90 Ω 차동 ±10% | ≤ 1.27 mm (50 mil) | ≤ 4 | 상승 약 500 ps. 쌍과 다른 신호 ≥ 0.76 mm, 클럭 ≥ 1.27 mm |
-| USB 3.x SuperSpeed | 90 Ω 차동 | ≤ 0.127 mm (5 mil) | ≤ 2 | TX 쌍에 AC 커플링 C. 커넥터 가까이 |
-| PCIe | 85 또는 100 Ω 차동(세대·칩 가이드) | ≤ 0.127 mm | 0–2 | 쌍 사이 길이차는 규격 범위 안에서 |
-| HDMI TMDS | 100 Ω 차동 ±10% | ≤ 0.127 mm | 0–2 | 레인 사이 길이차도 규격 확인 |
-| MIPI CSI/DSI, LVDS | 100 Ω 차동 (±15%) | ≤ 0.127 mm | ≤ 2 | 레인 사이 길이차는 시간(ps)으로 주어진다 |
-| 이더넷 10/100 MDI | 100 Ω 차동 ±10% | ≤ 1.27 mm | 적게 | PHY → 트랜스 50 mm 이하, 쌍 사이 ≥ 0.76 mm |
-| 이더넷 1000BASE-T MDI | 100 Ω 차동 ±10% | ≤ 0.5 mm (20 mil) | 적게 | 쌍 사이 길이차는 PHY가 보정하는 경우가 많다(데이터시트) |
-| 단일 신호(SPI·SDIO·RMII·클럭) | 보통 50 Ω | 버스 안 길이차는 타이밍 예산으로 | 적게 | 직렬 종단(H6) |
+| USB 2.0 Full-speed (12 Mbps) | no control needed | pair them as a habit | – | Rise 4–20 ns. Drawing them short and paired on 2 layers is enough (DP9) |
+| USB 2.0 High-speed (480 Mbps) | 90 Ω differential ±10% | ≤ 1.27 mm (50 mil) | ≤ 4 | Rise about 500 ps. Pair to other signals ≥ 0.76 mm, to clocks ≥ 1.27 mm |
+| USB 3.x SuperSpeed | 90 Ω differential | ≤ 0.127 mm (5 mil) | ≤ 2 | AC-coupling C on the TX pair, close to the connector |
+| PCIe | 85 or 100 Ω differential (per generation/chip guide) | ≤ 0.127 mm | 0–2 | Pair-to-pair mismatch within spec |
+| HDMI TMDS | 100 Ω differential ±10% | ≤ 0.127 mm | 0–2 | Also check lane-to-lane mismatch in the spec |
+| MIPI CSI/DSI, LVDS | 100 Ω differential (±15%) | ≤ 0.127 mm | ≤ 2 | Lane-to-lane mismatch is given in time (ps) |
+| Ethernet 10/100 MDI | 100 Ω differential ±10% | ≤ 1.27 mm | few | PHY → transformer 50 mm or less, pair to pair ≥ 0.76 mm |
+| Ethernet 1000BASE-T MDI | 100 Ω differential ±10% | ≤ 0.5 mm (20 mil) | few | Pair-to-pair mismatch is often compensated by the PHY (datasheet) |
+| Single-ended (SPI, SDIO, RMII, clocks) | usually 50 Ω | intra-bus mismatch per timing budget | few | Series termination (H6) |
 
-## 2. 층 수와 스택업 (M)
+## 2. Layer count and stackup (M)
 
-| # | 규칙 |
+| # | Rule |
 |---|---|
-| M1 | **4층을 고르는 기준**: 아래 중 하나라도 있으면 4층으로 시작한다. ① 임피던스 제어가 필요한 인터페이스(USB HS 이상, 이더넷, HDMI, MIPI, 메모리 버스) ② H1 기준 고속인 단일 신호가 여러 개 ③ 핀 간격이 좁은 BGA·QFN이라 2층으로 탈출이 안 됨 ④ 무선 송신·EMC 시험이 중요한 보드 ⑤ 2층에서 GND 면을 지킬 수 없을 만큼 배선이 많음(W16을 지키면 선이 반대면 GND를 계속 가르는 경우). 4층은 같은 회로의 2층보다 방사가 약 20 dB 적다(All About Circuits). 이 판단과 이유를 요구사항 표에 적는다 |
-| M2 | **4층 기본 구성**: L1 신호 + 부품 / **L2 GND 면(끊지 않음)** / L3 전원 채우기 + 느린 신호 / L4 신호 + GND 채우기. 고속 선은 **L1에 두어 L2 GND를 기준면으로** 쓴다. 전원 레일이 적어 굵은 선·채우기로 L1/L4에서 해결되면 **L3도 GND로**(SIG/GND/GND/SIG) 한다. 이 구성은 어느 층에서 어느 층으로 바꿔도 기준면이 GND라서 가장 다루기 쉽다(Altium, ADI). L4에 고속 선을 둬야 하면 L3을 GND로 한다 |
-| M3 | **GND 면 층(L2, 그리고 GND로 쓴 L3)에는 선을 두지 않는다.** 면을 나누지 않는다(`pcb-rules.md` W5). 전원 층(L3)을 레일별로 나눌 때는 그 분할선 위를 L4의 고속 선이 지나가지 않게 한다. 느린 신호(UART, I2C, 버튼)만 분할선을 건너게 한다(Altium) |
-| M4 | **제조사 스택업을 먼저 고르고, 그 스택업으로 선폭을 계산한다.** 같은 4층이라도 L1–L2 사이 유전체(prepreg) 두께가 다르면(예: JLCPCB 1.6 mm 4층에서 7628 약 0.21 mm, 3313 약 0.1 mm, 작성 시점 값) 같은 임피던스의 선폭이 약 2배 차이 난다. 얇은 쪽이 선이 가늘고 크로스토크가 작다. 폭·간격은 제조사 임피던스 계산기(JLCPCB Impedance Calculator 등)로 구하고, **스택업 이름·층별 폭·쌍 간격을 보고서에 적고 주문 때 임피던스 제어를 선택한다.** 2층 보드에서 쓰던 폭을 그대로 쓰지 않는다 |
-| M5 | **바깥층 GND 채우기는 L2 GND와 비아로 촘촘히 묶는다**(`pcb-rules.md` W18 격자). 채우기와 구리 분포는 위아래가 비슷하게 해서 휨을 막는다. EMC가 중요하면 보드 가장자리를 따라 GND 비아 줄(via fence)을 둔다 |
-| M6 | **디커플링 C는 패드 → 짧은 선 → 비아로 바로 면에 잇는다.** C의 전원 패드는 L3 전원면으로, GND 패드는 L2 GND로 각각 비아 하나 이상. 여러 C가 비아 하나를 나눠 쓰지 않는다. 4층에서도 C는 전원 핀 옆에 둔다(W6) |
-| M7 | 4층에서는 `pcb-rules.md` W16(2층에서 신호 면 고르기)을 쓰지 않는다. 대신 M2–M3을 지키고 `pcb_route_check.py` 요약의 **내층 구리 길이**로 GND 층에 선이 없는지 본다 |
+| M1 | **Criteria for choosing 4 layers**: start with 4 layers if any of the following applies. ① An interface needing impedance control (USB HS and above, Ethernet, HDMI, MIPI, memory buses) ② Several single-ended signals that are high-speed per H1 ③ Fine-pitch BGA/QFN that cannot escape on 2 layers ④ A board where radio transmission or EMC testing matters ⑤ So much routing that the GND plane cannot be protected on 2 layers (following W16, traces keep cutting the opposite-side GND). A 4-layer board radiates about 20 dB less than a 2-layer board of the same circuit (All About Circuits). Write this judgment and the reason in the requirements table |
+| M2 | **Default 4-layer build**: L1 signal + parts / **L2 GND plane (unbroken)** / L3 power fill + slow signals / L4 signal + GND fill. Put high-speed traces **on L1, using L2 GND as the reference plane**. If there are few power rails and they can be handled with wide traces and fills on L1/L4, **make L3 GND too** (SIG/GND/GND/SIG). With this build the reference plane is GND whichever layer you change to, so it is the easiest to handle (Altium, ADI). If high-speed traces must go on L4, make L3 GND |
+| M3 | **Put no traces on GND plane layers (L2, and L3 when used as GND).** Do not split the plane (`pcb-rules.md` W5). When splitting the power layer (L3) per rail, do not let high-speed traces on L4 pass over the split line. Let only slow signals (UART, I2C, buttons) cross split lines (Altium) |
+| M4 | **Choose the fab's stackup first, then calculate trace width with that stackup.** Even on the same 4 layers, if the dielectric (prepreg) thickness between L1 and L2 differs (e.g. on JLCPCB 1.6 mm 4-layer, 7628 is about 0.21 mm and 3313 about 0.1 mm, values at time of writing), the width for the same impedance differs by about 2×. The thinner one gives narrower traces and less crosstalk. Get width and spacing from the fab's impedance calculator (JLCPCB Impedance Calculator, etc.), **write the stackup name, per-layer widths, and pair spacing in the report, and select impedance control when ordering.** Do not reuse widths from 2-layer boards |
+| M5 | **Tie outer-layer GND fills densely to L2 GND with vias** (`pcb-rules.md` W18 grid). Keep fill and copper distribution similar on top and bottom to prevent warping. If EMC matters, put a row of GND vias (via fence) along the board edge |
+| M6 | **Connect decoupling caps pad → short trace → via straight to the plane.** The C's power pad goes to the L3 power plane and the GND pad to L2 GND, each with at least one via. Several caps do not share one via. On 4 layers too, keep the C next to the power pin (W6) |
+| M7 | On 4 layers, do not use `pcb-rules.md` W16 (choosing the signal side on 2 layers). Instead follow M2–M3 and check from **inner-layer copper length** in the `pcb_route_check.py` summary that there are no traces on GND layers |
 
-## 3. 기준면과 리턴 경로 (H)
+## 3. Reference plane and return path (H)
 
-| # | 규칙 | 이유 |
+| # | Rule | Why |
 |---|---|---|
-| H2 | **고속 선은 처음부터 끝까지 끊기지 않은 기준면 위로만 간다.** 면의 틈·분할선·슬롯을 건너지 않는다. 면의 빈 곳(void) 가장자리에서 선폭의 1.5배 이상, 면 가장자리(보드 끝)에서 약 2.3 mm(90 mil) 이상 떨어진다(TI SPRAAR7 3.2). 커넥터 핀 줄처럼 비아 안티패드가 이어져 면에 긴 슬롯이 생기는 곳을 가로지르지 않는다. 핀 사이에 면이 남게 안티패드를 키우지 않는다 | 리턴 전류는 선 바로 아래 면으로 흐른다. 틈을 만나면 돌아가서 루프가 커지고 방사·크로스토크가 생긴다 |
-| H3 | **층을 바꾸는 고속 비아마다 GND 비아를 옆에 둔다.** 기본 2 mm 안, 멀어도 5 mm(200 mil) 안, 가까울수록 좋다. 차동 쌍이면 쌍 양쪽에 대칭으로(TI SPRAAR7 2.4). 기준면이 GND에서 전원면으로 바뀌는 층 이동은 피한다. 어쩔 수 없으면 이동 지점 가까이 1 µF 이하 스티칭 C를 두되, 배선을 바꿔 피하는 편을 먼저 본다 | 리턴 전류도 같은 자리에서 층을 바꿔야 한다 |
-| H4 | 고속 신호는 **비아 수를 최소로** 하고, 층을 바꾸면 기준면이 같은 GND인 층끼리 옮긴다(M2의 SIG/GND/GND/SIG가 유리) | 비아마다 임피던스가 흔들린다 |
-| H5 | **임피던스 제어 선은 폭이 일정하다.** 계산기로 구한 폭을 끝까지 쓰고, 좁히는 것은 패드 탈출 구간에서만 짧게(패키지에서 6.35 mm 이내, TI). 옆 GND 채우기는 계산에 넣었으면(coplanar) 그 간격을 지키고, 넣지 않았으면 선폭의 3배 이상(5배 권장) 띄운다(JLCPCB 이더넷 가이드) | 폭·간격이 바뀌면 그 자리에서 반사가 생긴다 |
-| H6 | **빠른 단일 신호(클럭, SPI·SDIO, 메모리)는 직렬 종단 R을 드라이버 핀 5 mm 안에 둔다**(Olney). 값은 선 임피던스 − 드라이버 출력 저항(보통 22–33 Ω). 값이 확실하지 않으면 0 Ω 자리로 둔다(`design-checklist.md` D10). 여러 수신기가 달린 버스는 규격대로 종단한다(양 끝 종단 등) | 반사로 생기는 링잉과 EMI를 줄인다 |
-| H7 | **크로스토크**: 일반 넷은 3W(W19). 고속 넷은 다른 신호와 나란히 12.7 mm(500 mil) 넘게 달리지 않게 하고(Olney), 간격은 넉넉히, 기준면은 가깝게(얇은 유전체, M4) 한다. 6층 이상에서 GND 없이 맞붙은 두 신호층은 서로 직각 방향으로 배선한다(TI) | 결합은 거리 제곱에 반비례로 줄고, 기준면이 가까울수록 작다 |
-| H8 | **고속 넷에는 스텁을 두지 않는다**: T 분기, 테스트 포인트, 쓰지 않는 패드로 가는 가지 금지(TI 표: 스텁 0, 테스트 포인트 0). 여러 부품을 지나야 하면 데이지 체인으로 패드를 직접 지나간다. 관통 비아에서 신호가 빠져나간 층 아래로 남는 부분도 스텁이다: 수 Gbps 이상이면 0.38 mm(15 mil) 이하로(L1↔L4처럼 비아 전체를 쓰는 층 조합, 또는 백드릴). USB 2.0·100M 이더넷 수준에서는 비아 스텁은 문제 되지 않는다 | 스텁 끝에서 반사가 돌아온다 |
-| H9 | 클럭선은 가장 짧게, L1에서 GND 면 위로, 층 바꿈 없이 간다. 보드 가장자리·커넥터·차동 쌍(≥ 1.27 mm)에서 떨어뜨린다(TI, All About Circuits) | 클럭은 주기 신호라 방사가 가장 크다 |
+| H2 | **High-speed traces run only over a reference plane that is unbroken from start to end.** Do not cross gaps, split lines, or slots in the plane. Stay at least 1.5× the trace width from the edge of a void in the plane, and about 2.3 mm (90 mil) or more from the plane edge (board edge) (TI SPRAAR7 3.2). Do not cross places where via antipads run together and form a long slot in the plane, such as a connector pin row. Do not enlarge antipads so much that no plane remains between pins | Return current flows in the plane directly under the trace. When it meets a gap it detours, the loop grows, and radiation and crosstalk result |
+| H3 | **Put a GND via next to every high-speed via that changes layers.** Within 2 mm by default, at most 5 mm (200 mil), closer is better. For a differential pair, symmetrically on both sides of the pair (TI SPRAAR7 2.4). Avoid layer changes where the reference plane switches from GND to the power plane. If unavoidable, put a stitching C of 1 µF or less near the transition, but first look at changing the routing to avoid it | The return current must change layers at the same spot |
+| H4 | **Minimize the via count** on high-speed signals, and when changing layers, move between layers whose reference plane is the same GND (M2's SIG/GND/GND/SIG helps) | Every via disturbs the impedance |
+| H5 | **Impedance-controlled traces have constant width.** Use the calculator's width all the way, and narrow only briefly in the pad escape section (within 6.35 mm of the package, TI). If a neighboring GND fill was included in the calculation (coplanar), keep that spacing; if not, keep it at least 3× the trace width away (5× recommended) (JLCPCB Ethernet guide) | Where width or spacing changes, a reflection occurs |
+| H6 | **Put a series termination R within 5 mm of the driver pin on fast single-ended signals (clocks, SPI/SDIO, memory)** (Olney). Value = trace impedance − driver output resistance (usually 22–33 Ω). If the value is uncertain, leave a 0 Ω position (`design-checklist.md` D10). Terminate buses with several receivers per their spec (both-end termination, etc.) | Reduces ringing from reflections and EMI |
+| H7 | **Crosstalk**: ordinary nets use 3W (W19). Do not run high-speed nets parallel to other signals for more than 12.7 mm (500 mil) (Olney); keep spacing generous and the reference plane close (thin dielectric, M4). On 6+ layers, route two adjacent signal layers with no GND between them in perpendicular directions (TI) | Coupling falls off with the square of distance, and is smaller the closer the reference plane |
+| H8 | **No stubs on high-speed nets**: no T-branches, test points, or branches to unused pads (TI table: stubs 0, test points 0). If the net must pass several parts, daisy-chain directly through the pads. The part of a through via left below the layer where the signal exits is also a stub: for several Gbps and above, keep it 0.38 mm (15 mil) or less (a layer pair that uses the whole via, like L1↔L4, or backdrilling). At USB 2.0 / 100M Ethernet levels, via stubs are not a problem | Reflections come back from the end of a stub |
+| H9 | Clock traces are as short as possible, on L1 over the GND plane, with no layer changes. Keep them away from the board edge, connectors, and differential pairs (≥ 1.27 mm) (TI, All About Circuits) | A clock is a periodic signal, so it radiates the most |
 
-## 4. 차동 쌍 (DP)
+## 4. Differential pairs (DP)
 
-| # | 규칙 | 이유 |
+| # | Rule | Why |
 |---|---|---|
-| DP1 | **이름과 등록**: 회로도 넷 이름을 `<이름>_P` / `<이름>_N`(USB는 `USB_DP`/`USB_DN` 또는 `D+`/`D−`)으로 짝지어 붙인다(`schematic-rules.md` L17). PCB에서는 EasyEDA 차동 쌍으로 등록한다(Design → Differential Pair Manager 또는 `pcb_Drc.createDifferentialPair(이름, P, N)`). 검사 스크립트가 이 등록을 읽는다 | 도구와 검사가 쌍을 알아야 쌍으로 그리고 잰다 |
-| DP2 | **처음부터 끝까지 쌍으로 그린다**: 같은 층, 일정한 간격(계산기 값), 꺾임도 함께, 좌우 대칭. 패키지·커넥터 탈출 구간만 떨어져도 되고 6.35 mm 안에서 다시 붙는다(TI 3.3). 쌍 사이로 다른 선·비아·부품을 지나가게 하지 않는다 | 결합이 끊기면 그 구간이 공통 모드로 바뀌어 방사와 잡음에 약해진다 |
-| DP3 | **쌍 안 길이차는 인터페이스 한도 안**(위 표). 맞춤은 **길이차가 생긴 자리 가까이**(보통 꺾임마다) 작은 혹으로 넣고, 한쪽 끝에 큰 구불구불로 몰지 않는다. 혹은 낮고 짧게 한다(높고 길수록 모드 변환이 커진다). 0을 목표로 할 필요는 없다(Altium). 커넥터·패키지 내부 길이를 데이터시트가 주면 더한다 | 길이차는 시간차(skew)다. 멀리서 맞추면 그 사이 구간은 어긋난 채로 간다 |
-| DP4 | **쌍 사이 길이 맞춤은 규격이 요구할 때만**(HDMI·MIPI 레인, 병렬 버스). USB 2.0처럼 쌍이 하나거나 이더넷처럼 PHY가 보정하면 하지 않는다 | 필요 없는 구불구불은 면적과 결합만 늘린다 |
-| DP5 | **비아는 P와 N에 같은 수, 대칭 위치**에, 가능하면 IC 가까이(TI 3.9). 한도: USB 2.0 선당 4개, USB 3·MIPI 2개, PCIe·HDMI는 0–2개. 쌍 비아 양옆에 GND 비아(H3) | 한쪽에만 비아가 있으면 그 자체로 skew와 불균형이 된다 |
-| DP6 | **간격**(탈출 구간 이후): 다른 쌍과 ≥ 0.76 mm(30 mil), 다른 신호와 ≥ 0.76 mm, 클럭·주기 신호와 ≥ 1.27 mm(50 mil)(TI). GND 채우기는 H5 | 크로스토크 |
-| DP7 | **쌍에 달린 부품(직렬 R, AC 커플링 C, ESD, 공통 모드 초크)은 같은 풋프린트를 나란히 대칭으로** 놓고, 선이 패드를 곧게 지나가게(flow-through) 한다. ESD 소자는 커넥터 옆(P14)에서 쌍이 소자 패드 위를 지나가게, 가지 없이. 수 Gbps 이상이면 큰 패드 아래 기준면을 칩 가이드대로 비운다(TI 3.10) | 부품 패드는 임피던스가 낮아지는 불연속이다. 대칭이어야 쌍 균형이 유지된다 |
-| DP8 | 쌍에는 테스트 포인트를 두지 않는다(H8). 시험이 필요하면 커넥터나 데이터시트가 허용한 지점에서 잰다 | 스텁 |
-| DP9 | **2층 보드 예외**: USB Full-speed(12 Mbps)는 임피던스 제어 없이 2층에서 짧게 짝지어 그리면 된다(W26). USB High-speed를 2층에서 해야 하면 쌍을 약 19 mm(0.75 in) 이하로 아주 짧게 하거나, 바로 아래 면 전체를 GND로 두고 coplanar로 계산한 폭·간격(제조사 계산기의 2층 coplanar 차동)을 쓴다. 가능하면 4층으로 간다(Altium) | 2층의 기준면은 1.6 mm 아래라 90 Ω을 맞추기 어렵다 |
+| DP1 | **Naming and registration**: name schematic nets as pairs `<name>_P` / `<name>_N` (for USB, `USB_DP`/`USB_DN` or `D+`/`D−`) (`schematic-rules.md` L17). In the PCB, register them as EasyEDA differential pairs (Design → Differential Pair Manager or `pcb_Drc.createDifferentialPair(name, P, N)`). The check script reads this registration | Tools and checks must know the pair to route and measure it as a pair |
+| DP2 | **Route as a pair from start to end**: same layer, constant spacing (calculator value), bending together, left-right symmetric. Only the package/connector escape sections may separate, and they rejoin within 6.35 mm (TI 3.3). Do not pass other traces, vias, or parts between the pair | Where coupling breaks, that section turns into common mode and becomes vulnerable to radiation and noise |
+| DP3 | **Intra-pair mismatch within the interface limit** (table above). Add matching as small bumps **close to where the mismatch arises** (usually at each bend), not crammed into a big serpentine at one end. Keep bumps low and short (taller and longer bumps increase mode conversion). There is no need to aim for 0 (Altium). If the datasheet gives connector/package internal lengths, add them | Mismatch is a time difference (skew). If matched far away, the section in between runs misaligned |
+| DP4 | **Match lengths between pairs only when the spec requires it** (HDMI/MIPI lanes, parallel buses). Do not do it when there is a single pair as in USB 2.0, or when the PHY compensates as in Ethernet | Unneeded serpentines only add area and coupling |
+| DP5 | **Vias on P and N in equal numbers and symmetric positions**, close to the IC if possible (TI 3.9). Limits: USB 2.0 4 per trace, USB 3 / MIPI 2, PCIe / HDMI 0–2. GND vias on both sides of the pair vias (H3) | A via on only one side is itself skew and imbalance |
+| DP6 | **Spacing** (after the escape section): to other pairs ≥ 0.76 mm (30 mil), to other signals ≥ 0.76 mm, to clocks/periodic signals ≥ 1.27 mm (50 mil) (TI). GND fill per H5 | Crosstalk |
+| DP7 | **Place parts on the pair (series R, AC-coupling C, ESD, common-mode choke) as the same footprint side by side and symmetric**, with the traces passing straight over the pads (flow-through). Put the ESD device next to the connector (P14) with the pair passing over the device pads, without branches. For several Gbps and above, clear the reference plane under large pads per the chip guide (TI 3.10) | Part pads are a low-impedance discontinuity. Symmetry is needed to keep the pair balanced |
+| DP8 | No test points on a pair (H8). If testing is needed, measure at the connector or at points the datasheet allows | Stubs |
+| DP9 | **2-layer exception**: USB Full-speed (12 Mbps) can simply be drawn short and paired on 2 layers without impedance control (W26). If USB High-speed must be done on 2 layers, keep the pair very short, about 19 mm (0.75 in) or less, or keep the entire plane directly below as GND and use width/spacing calculated as coplanar (the fab calculator's 2-layer coplanar differential). Go to 4 layers if possible (Altium) | On 2 layers the reference plane is 1.6 mm below, making 90 Ω hard to hit |
 
-## 5. 인터페이스 메모
+## 5. Interface notes
 
-- **USB**: 직렬 R(있다면)과 ESD는 데이터시트 위치를 따른다. ESD는 커넥터 옆. 쌍은 커넥터 → ESD → (직렬 R) → 칩 순서로 곧게. USB-C 리셉터클은 뒤집혀도 되게 D+/D− 핀이 두 벌(A6/B6, A7/B7)이라 보드에서 묶어야 한다. 묶는 선의 남는 쪽이 스텁이 되므로 커넥터 패드 바로 옆에서 짧게, 비아를 쓰면 P·N 대칭으로 묶는다.
-- **이더넷 MDI**: PHY → 트랜스(마그네틱) 50 mm 이하. 트랜스 아래는 적어도 두 층에서 구리를 비우고(부품 밖 약 0.5 mm까지), 섀시 GND와 보드 GND는 모든 층에서 0.5 mm 이상 떨어뜨린다. 절연 시험 요구가 있으면 더 띄운다. Bob Smith 종단(75 Ω + C)과 섀시 연결(C + 1 MΩ 이상)은 칩·트랜스 레퍼런스 회로를 따른다. ESD 위치도 PHY 데이터시트를 따른다(JLCPCB 이더넷 가이드).
-- **스위칭 노드·모터 선**은 고속 신호층(L1) 위아래 어느 층에서도 고속 선과 겹치지 않게 한다. SIG/GND/SIG/PWR처럼 L3에 신호가 있으면 그 위 L4의 스위칭 노드가 잡음을 넣는다(Altium).
-- **유리섬유 결(fiber weave)**: 10 Gbps급 이상만 해당. 쌍을 보드 축에서 10–35° 돌려 그리거나 결이 촘촘한 재료를 쓴다(TI 2.1). 일반 보드에서는 무시한다.
-- **옛 MCU EMI 대책**(출력 핀마다 50–100 Ω 직렬 R과 작은 C): 요즘 MCU·모듈에는 기본으로 넣지 않는다. 방사가 문제 되는 빠른 출력이 긴 선을 달리면 H6처럼 0 Ω 자리를 두고 시험 뒤 값을 정한다.
+- **USB**: series R (if any) and ESD follow the datasheet positions. ESD next to the connector. Route the pair straight in the order connector → ESD → (series R) → chip. A USB-C receptacle has two sets of D+/D− pins (A6/B6, A7/B7) so it works flipped, and they must be tied on the board. The leftover side of the tie becomes a stub, so tie them short right next to the connector pads, and if vias are used, tie P and N symmetrically.
+- **Ethernet MDI**: PHY → transformer (magnetics) 50 mm or less. Clear copper under the transformer on at least two layers (to about 0.5 mm outside the part), and keep chassis GND and board GND at least 0.5 mm apart on every layer. If there is an isolation test requirement, space them further. Bob Smith termination (75 Ω + C) and chassis connection (C + 1 MΩ or more) follow the chip/transformer reference circuit. ESD position also follows the PHY datasheet (JLCPCB Ethernet guide).
+- **Switching nodes and motor traces** must not overlap high-speed traces on any layer above or below the high-speed signal layer (L1). With signals on L3 as in SIG/GND/SIG/PWR, switching nodes on L4 above it inject noise (Altium).
+- **Fiber weave**: applies only at 10 Gbps class and above. Route pairs rotated 10–35° from the board axis or use a material with a tighter weave (TI 2.1). Ignore on ordinary boards.
+- **Old MCU EMI countermeasure** (50–100 Ω series R and a small C on every output pin): not added by default on modern MCUs/modules. If a fast output that causes radiation problems runs a long trace, leave a 0 Ω position as in H6 and set the value after testing.
 
-## 6. 검사 (`scripts/pcb_hs_check.py`)
+## 6. Checks (`scripts/pcb_hs_check.py`)
 
 ```bash
-python3 scripts/pcb_hs_check.py --profile usb2                 # 등록한 차동 쌍 검사
+python3 scripts/pcb_hs_check.py --profile usb2                 # check registered differential pairs
 python3 scripts/pcb_hs_check.py --auto-pairs --profile eth100 --nets RMII_REF_CLK --clock 'CLK'
 ```
 
-| 검사 | 규칙 | 내용 |
+| Check | Rule | Content |
 |---|---|---|
-| A | DP3 | 쌍 안 길이차 > 한도 |
-| B | DP5 | P·N 비아 수 다름, 선당 비아 한도 초과 |
-| C | DP2 | 나란하지 않은 길이 > 12.7 mm(양 끝 탈출 합), 쌍 간격이 20% 넘게 변함 |
-| D | H2 | 선 아래 인접 구리층에 채우기가 없는 구간 (선 양옆 1.5W 지점까지). plane 층이라 못 읽으면 "평가 안 됨" |
-| E | H3 | 고속 비아 2 mm 안에 GND 비아 없음 |
-| F | DP6 | 탈출 구간 밖에서 다른 넷까지 0.76 mm, 클럭까지 1.27 mm 미만 |
-| G | H8 | T 분기, TP 패드, 한 층에만 닿은 비아 |
-| H | H2 | 외곽 bbox에서 2.3 mm 안 |
+| A | DP3 | Intra-pair mismatch > limit |
+| B | DP5 | P/N via counts differ, vias per trace over the limit |
+| C | DP2 | Non-parallel length > 12.7 mm (sum of escapes at both ends), pair spacing varies by more than 20% |
+| D | H2 | Sections with no fill on the adjacent copper layer under the trace (out to 1.5W on each side of the trace). "Not evaluated" if unreadable because it is a plane layer |
+| E | H3 | No GND via within 2 mm of a high-speed via |
+| F | DP6 | Outside the escape section, less than 0.76 mm to another net or 1.27 mm to a clock |
+| G | H8 | T-branches, TP pads, vias touching only one layer |
+| H | H2 | Within 2.3 mm of the outline bbox |
 
-**스크립트가 못 보는 것**(보고서에 "평가 안 됨"으로 적고 사람이 본다): 실제 임피던스(폭·간격이 계산기 값과 같은지 `pcb_route_check.py`의 넷별 폭으로 비교), 스택업 선택(M4), 비아 스텁 길이(H8), 쌍 부품 대칭(DP7), 레인 사이 길이 맞춤(DP4), 원호 꺾임.
+**What the script cannot see** (write "not evaluated" in the report and have a person look): actual impedance (compare width/spacing to the calculator values using per-net widths from `pcb_route_check.py`), stackup choice (M4), via stub length (H8), pair part symmetry (DP7), lane-to-lane length matching (DP4), arc bends.
 
-## 7. 보고에 넣을 것
+## 7. Include in the report
 
-- 층 수와 이유(M1), 스택업 이름과 층 구성(L1–L4 용도)
-- 고속 넷 표: 넷·쌍 / 인터페이스 / 목표 임피던스 / 층 / 폭·간격 / 길이 / 길이차 / 비아 수 / 검사 결과
-- `pcb_hs_check.py` A–H PASS/FAIL 표와 "평가 안 됨" 항목
+- Layer count and reason (M1), stackup name and layer build (L1–L4 roles)
+- High-speed net table: net·pair / interface / target impedance / layer / width·spacing / length / mismatch / via count / check result
+- `pcb_hs_check.py` A–H PASS/FAIL table and "not evaluated" items
 
-## 출처
+## Sources
 
-- TI SPRAAR7 High-Speed Interface Layout Guidelines (기준면, 스티칭 비아 200 mil, 스텁, 비아 수, 쌍 간격, 부록 A 표): https://www.ti.com/lit/pdf/spraar7
-- ADI *Passing EMI Compliance Testing the First Time, Part 4* (4층 구성): https://www.analog.com/en/resources/technical-articles/passing-emi-compliance-testing-first-time-part-4.html
-- Altium, 4층 스택업에서 전원면 쓰는 법: https://resources.altium.com/p/right-way-use-power-planes-4-layer-pcb-stackup
-- All About Circuits, 4층 스택업: https://www.allaboutcircuits.com/technical-articles/common-layer-stack-ups-for-a-four-layer-board/
-- JLCPCB 임피던스 계산기 사용법: https://jlcpcb.com/help/article/User-Guide-to-the-JLCPCB-Impedance-Calculator
-- JLCPCB 이더넷 배선 가이드: https://jlcpcb.com/blog/ethernet-pcb-routing-guidelines-mac-phy-rj45
-- Altium, 2층 USB 2.0 배선: https://resources.altium.com/p/routing-requirements-usb-20-2-layer-pcb
-- Altium, 차동 쌍 길이 맞춤: https://resources.altium.com/p/differential-pair-length-matching-best-practices-signal-integrity
+- TI SPRAAR7 High-Speed Interface Layout Guidelines (reference planes, stitching vias 200 mil, stubs, via count, pair spacing, Appendix A table): https://www.ti.com/lit/pdf/spraar7
+- ADI *Passing EMI Compliance Testing the First Time, Part 4* (4-layer build): https://www.analog.com/en/resources/technical-articles/passing-emi-compliance-testing-first-time-part-4.html
+- Altium, using power planes in a 4-layer stackup: https://resources.altium.com/p/right-way-use-power-planes-4-layer-pcb-stackup
+- All About Circuits, 4-layer stackups: https://www.allaboutcircuits.com/technical-articles/common-layer-stack-ups-for-a-four-layer-board/
+- JLCPCB impedance calculator user guide: https://jlcpcb.com/help/article/User-Guide-to-the-JLCPCB-Impedance-Calculator
+- JLCPCB Ethernet routing guide: https://jlcpcb.com/blog/ethernet-pcb-routing-guidelines-mac-phy-rj45
+- Altium, 2-layer USB 2.0 routing: https://resources.altium.com/p/routing-requirements-usb-20-2-layer-pcb
+- Altium, differential pair length matching: https://resources.altium.com/p/differential-pair-length-matching-best-practices-signal-integrity
 - Barry Olney, *High-speed Rules of Thumb* (I-Connect007): https://iconnect007.com/article/143099/beyond-design-highspeed-rules-of-thumb/143096/pcb
-- Eric Bogatin, *Rules of Thumb* (콜로라도대): https://www.colorado.edu/faculty/bogatin/rules-thumb
+- Eric Bogatin, *Rules of Thumb* (University of Colorado): https://www.colorado.edu/faculty/bogatin/rules-thumb
 - EasyEDA Pro API (`EPCB_LayerId`, `pcb_Layer`, `pcb_Drc`): https://prodocs.easyeda.com/en/api/reference/pro-api.html

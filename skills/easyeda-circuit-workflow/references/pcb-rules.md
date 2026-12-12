@@ -1,164 +1,164 @@
-# PCB 배치·배선·실크 규칙
+# PCB placement, routing, and silkscreen rules
 
-어떤 보드에도 쓰는 기본 규칙과 업계 관례다. 출처는 반도체 회사 앱노트, EDA·PCB 업체 가이드, 대학 강의다(표준 원문 아님). 제조 수치는 JLCPCB 2층 기준이고 바뀔 수 있으니 주문 전에 [capabilities](https://jlcpcb.com/capabilities/pcb-capabilities)에서 다시 확인한다.
+Base rules and industry conventions for any board. Sources are semiconductor-vendor app notes, EDA and PCB-fab guides, and university lectures (not the original standards). Fabrication numbers are for JLCPCB 2-layer and may change, so recheck at [capabilities](https://jlcpcb.com/capabilities/pcb-capabilities) before ordering.
 
-**4층 이상 보드, 고속 신호(USB High-speed, 이더넷, 빠른 클럭 등), 차동 쌍**은 `high-speed-rules.md`(M·H·DP 규칙)를 함께 따른다. 고속 넷에서는 그 문서가 우선한다.
+For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast clocks, etc.), and differential pairs**, also follow `high-speed-rules.md` (M, H, DP rules). On high-speed nets, that document takes precedence.
 
-**가장 중요한 원칙: 배선 품질은 배치에서 대부분 정해진다.** 배선이 꼬이거나 GND 면을 가르면 선을 고치기 전에 부품 위치부터 다시 본다.
+**The most important principle: routing quality is mostly decided by placement.** If routes tangle or cut the GND plane, revisit part positions before fixing traces.
 
-## 자주 하는 실수와 대응 규칙
+## Common mistakes and the rules that address them
 
-| 실수 | 규칙 |
+| Mistake | Rule |
 |---|---|
-| 선폭을 근거 없이 한 값으로 통일한다 | 선폭 계산 절차, W3 |
-| 이미 최악값(모든 부하 피크 합)인 전류에 여유 ×2를 또 곱해 선이 과하게 굵어진다 | W3: 최악값이면 ×1 |
-| 배치를 끝내고 나서야 배선을 생각한다. 그 결과 선이 꼬이고 반대면 GND를 가른다 | P9, W21 |
-| 바이패스 C를 전원 핀 뒤쪽에 가지로 단다(전원선 → 핀 → C) | W24, P9 |
-| 신호를 양면에 흩어 놓아 반대면 GND 면이 조각난다 | W16 |
-| 전원선을 보드 가장자리로 멀리 돌려 GND 면 절단을 피했다고 생각한다 | W16: 짧게, 가장자리는 시작·끝이 가장자리 쪽일 때만 |
-| 신호선을 가장자리로 돌려 길이와 비아가 늘어난다 | W23: 짧은 경로가 기본 |
-| 직각 꺾임이 남는다. 선분 각도만 검사해서 0° 선 + 90° 선이 만든 직각을 놓친다 | W1, 검사 E |
-| SMD 패드에 45°로 바로 붙인다 | W12, W20 |
-| 스루홀 패드까지 축 방향으로 빼느라 선이 길어진다 | W12, W20: 스루홀은 예외 |
-| 패드 안이나 바로 옆에 비아를 둔다 | W11 |
-| 자동 라우터 결과를 그대로 쓴다(잔 꺾임, 지그재그) | W15 |
-| Designator가 외곽선·패드와 겹치고, 방향과 위치가 제각각이다 | S1, S2, S2a |
-| 부품을 반대면으로 옮긴 뒤 글자(+/−, 이름)가 원래 면에 남는다 | S4, S5 |
-| 180° 돌린 부품의 Designator가 뒤집힌다 | 회전 뒤 텍스트 rotation을 0으로 되돌린다 |
-| PCB 넷 이름이 `$1N29`처럼 나온다 | 회로도에서 넷 이름을 먼저 붙인다 |
-| "다 이었다"를 스크린샷만 보고 판단한다 | 검토 방법: 스크립트와 DRC로 판정 |
+| Trace width unified to one value with no basis | Trace-width procedure, W3 |
+| A ×2 margin applied again to a current that is already the worst case (sum of all load peaks), making traces excessively wide | W3: ×1 for worst case |
+| Thinking about routing only after placement is finished. As a result traces tangle and cut the opposite-side GND | P9, W21 |
+| A bypass C hung as a branch behind the power pin (power trace → pin → C) | W24, P9 |
+| Signals scattered over both sides, fragmenting the opposite-side GND plane | W16 |
+| Routing a power trace far around the board edge and thinking it avoided cutting the GND plane | W16: keep it short; edge only when start and end are near the edge |
+| Routing signals around the edge, adding length and vias | W23: shortest path is the default |
+| Right-angle bends remain. Checking only segment angles misses the right angle formed by a 0° segment + a 90° segment | W1, check E |
+| Attaching to an SMD pad directly at 45° | W12, W20 |
+| Pulling out of through-hole pads along the axis too, making traces longer | W12, W20: through-hole is an exception |
+| Vias inside or right next to a pad | W11 |
+| Using the autorouter's result as is (small jogs, zigzags) | W15 |
+| Designators overlapping outlines and pads, with random orientation and position | S1, S2, S2a |
+| After moving a part to the other side, its text (+/−, name) stays on the original side | S4, S5 |
+| The Designator of a part rotated 180° ends up upside down | Reset the text rotation to 0 after rotating |
+| PCB net names come out like `$1N29` | Name nets in the schematic first |
+| Judging "everything is connected" from screenshots only | Review method: judge with scripts and DRC |
 
-## 배치 규칙
+## Placement rules
 
-| # | 규칙 |
+| # | Rule |
 |---|---|
-| P0 | **배치 순서**: ① 위치가 기구적으로 정해진 것(커넥터, 버튼, 디스플레이, 안테나, 장착 구멍) → ② 핵심 부품(MCU, 전원부) → ③ 각 부품의 보조 소자(디커플링, 풀업, 크리스털) → ④ 나머지(LED, 테스트 포인트) → ⑤ **배선 전에 배치 스크린샷으로 한 번 리뷰** |
-| P1 | 흐름 방향을 회로도와 맞춘다. 입력 커넥터는 보드 가장자리에, 부하는 반대쪽에 둔다 |
-| P2 | 같은 체인의 SMD는 패드를 한 축에 정렬해서 주 경로를 일직선으로 잇는다 |
-| P3 | **영역을 나눈다**: 전원 / 디지털 / 노이즈원(스위칭 전원, 모터·스피커 구동, 클럭) / 민감부(아날로그 입력, ADC, 마이크, 센서). 노이즈원과 민감부를 물리적으로 떨어뜨리고, 신호가 다른 영역을 가로지르지 않게 한다(W19와 함께) |
-| P4 | Designator는 정방향으로, **모든 부품에서 같은 위치**(기본값: 오른쪽 아래, 안 되면 오른쪽). 패드·외곽과 겹치지 않게 |
-| P5 | 극성 부품은 극성 표시가 실크에 보여야 한다 |
-| P6 | 보드는 작게, 모서리는 둥글게(R ≈ 1 mm). 빈 공간이 크지 않게 |
-| P7 | **무선 모듈 안테나 아래와 앞쪽에는 구리(GND 면 포함)·부품을 두지 않는다.** 안테나는 보드 가장자리 쪽, 가능하면 보드 밖으로 내민다. 모듈 데이터시트의 keep-out 그림을 따른다 |
-| P8 | DRC 0건. 의도한 예외가 있으면 이유를 기록한다 |
-| P9 | **배선을 생각하면서 부품 위치를 정한다.** 배치를 확정하기 전에 주요 넷(전원, GND 면을 가를 수 있는 선)의 경로를 그려 보고, 꼬이면 배치를 먼저 고친다. 바이패스·벌크 C는 전원이 들어오는 쪽과 부품 전원 핀 사이에 놓아 "전원선 → C → 전원 핀"이 짧게 되게 한다(W24) |
-| P10 | **주요 부품(MCU, 디스플레이, 큰 모듈)은 보드의 기준 축에 맞춰 놓는다.** 작은 부품(스위치, 커넥터) 때문에 주요 부품이 한쪽으로 밀리지 않게 한다. 보드를 줄이려고 큰 모듈을 어색하게 돌리기보다, 균형 잡힌 배치가 우선이다 |
-| P11 | 손으로 납땜하는 모듈은 몸체 전체가 보드 외곽 안에 들어오게 한다. 디스플레이·LED·버튼처럼 사람이 보거나 만지는 부품은 그 면이 바깥을 향하게 놓는다 |
-| P12 | 2층 보드에서 양면 배치를 쓰면(예: 큰 모듈을 아랫면에) 보드가 작아진다. 대신 조립 방식(한 면 조립만 가능한 저가 SMT, 손납땜 순서)과 W16의 신호 면 선택을 함께 따진다 |
-| P13 | 크리스털·발진자는 MCU 핀 바로 옆에 두고 선을 짧게, 아래는 GND 면으로 둔다. 근처에 다른 신호를 지나가게 하지 않는다. 크리스털과 부하 C 둘레를 GND로 두르고 비아로 아래 GND와 묶는다(ST AN2867) |
-| P14 | ESD·TVS 보호 소자는 **커넥터 바로 옆**에 둔다. 보호할 IC 옆에 두면 서지가 보드 안을 먼저 지나간다 |
-| P15 | 장착 구멍(M3이면 지름 3.2 mm)은 주변 1 mm 이상 구리·부품 금지 영역을 둔다. 나사 머리 크기도 고려한다 |
+| P0 | **Placement order**: ① things whose position is mechanically fixed (connectors, buttons, displays, antennas, mounting holes) → ② key parts (MCU, power section) → ③ each part's supporting components (decoupling, pull-ups, crystal) → ④ the rest (LEDs, test points) → ⑤ **review a placement screenshot once before routing** |
+| P1 | Match the flow direction to the schematic. Put input connectors on the board edge and loads on the opposite side |
+| P2 | Align the pads of SMDs in the same chain on one axis so the main path runs in a straight line |
+| P3 | **Split into zones**: power / digital / noise sources (switching supplies, motor/speaker drivers, clocks) / sensitive parts (analog inputs, ADC, microphones, sensors). Physically separate noise sources from sensitive parts, and do not let signals cross other zones (together with W19) |
+| P4 | Designators upright, **in the same position on every part** (default: below-right, otherwise right). Not overlapping pads or the outline |
+| P5 | Polarized parts must have their polarity mark visible on the silk |
+| P6 | Keep the board small with rounded corners (R ≈ 1 mm). No large empty areas |
+| P7 | **No copper (including GND plane) or parts under and in front of a wireless module's antenna.** Put the antenna toward the board edge, sticking out past the board if possible. Follow the keep-out drawing in the module datasheet |
+| P8 | 0 DRC violations. Record the reason for any intended exception |
+| P9 | **Decide part positions while thinking about routing.** Before finalizing placement, sketch the paths of the main nets (power, traces that could cut the GND plane), and if they tangle, fix the placement first. Put bypass/bulk caps between the side power comes in from and the part's power pin, so "power trace → C → power pin" is short (W24) |
+| P10 | **Place major parts (MCU, display, large modules) on the board's reference axes.** Do not let small parts (switches, connectors) push major parts to one side. A balanced layout comes before awkwardly rotating a large module to shrink the board |
+| P11 | Keep the whole body of hand-soldered modules inside the board outline. Parts people look at or touch, such as displays, LEDs, and buttons, face outward |
+| P12 | On a 2-layer board, placing parts on both sides (e.g. a large module on the bottom) makes the board smaller. Weigh it together with the assembly method (low-cost SMT that only does one side, hand-soldering order) and W16's choice of signal side |
+| P13 | Put crystals/oscillators right next to the MCU pins with short traces and GND plane underneath. Do not run other signals nearby. Surround the crystal and load caps with GND and tie it to the GND below with vias (ST AN2867) |
+| P14 | Put ESD/TVS protection **right next to the connector**. If placed next to the IC it protects, the surge travels through the board first |
+| P15 | Mounting holes (3.2 mm diameter for M3) get a keepout of at least 1 mm for copper and parts around them. Also consider the screw head size |
 
-## 선폭 계산
+## Trace-width calculation
 
 **IPC-2221**: I = k · ΔT^0.44 · A^0.725
-- k = 0.048(외층) / 0.024(내층). A는 단면적(mil²), ΔT는 허용 온도 상승(°C).
-- 폭 = A / (1.378 mil × oz).
-- 신판 IPC-2152(실제 보드 시험)는 보통 더 좁은 폭을 허용한다. 그래서 2221을 보수적 기본값으로 쓰고, 공간이 부족할 때 2152로 확인한다.
+- k = 0.048 (outer layer) / 0.024 (inner layer). A is cross-section (mil²), ΔT is the allowed temperature rise (°C).
+- Width = A / (1.378 mil × oz).
+- The newer IPC-2152 (real board tests) usually allows narrower widths. So use 2221 as the conservative default, and check with 2152 when space is short.
 
-외층 1 oz, ΔT 10 °C 최소 폭: 0.5 A → 0.12 mm, 1 A → 0.30 mm, 2 A → 0.78 mm, 3 A → 1.37 mm, 5 A → 2.77 mm. 내층은 약 2.5배.
+Minimum width for outer layer 1 oz, ΔT 10 °C: 0.5 A → 0.12 mm, 1 A → 0.30 mm, 2 A → 0.78 mm, 3 A → 1.37 mm, 5 A → 2.77 mm. Inner layers are about 2.5×.
 
-**설계 폭 = max(IPC 폭(예상 전류 × 여유), 하한)**
-- 여유: 예상 전류가 **평균·전형값이면 ×2**, 이미 모든 부하의 **피크를 더한 최악값이면 ×1**.
-- 하한: 신호 0.25 mm, 전원·GND 0.4 mm. 작은 전류에서는 하한이 폭을 정한다.
-- 폭이 핀 간격(2.54 mm 헤더 사이 여유 약 1 mm)보다 굵으면 배선이 돌아가게 되니 근거를 다시 본다.
-- "10 mil에 1 A" 같은 간단 공식은 IPC-2221 계산(1 A에 0.30 mm)과 맞지 않는다. 쓰지 않는다.
+**Design width = max(IPC width(expected current × margin), floor)**
+- Margin: **×2 if the expected current is an average/typical value**, **×1 if it is already a worst case that sums the peaks** of all loads.
+- Floor: 0.25 mm for signals, 0.4 mm for power/GND. At small currents the floor sets the width.
+- If the width is wider than the pin pitch allows (about 1 mm free between 2.54 mm header pins), routing will have to detour, so recheck the basis.
+- Shortcut formulas like "10 mil per 1 A" do not match the IPC-2221 calculation (0.30 mm for 1 A). Do not use them.
 
-**절차**
-1. 넷마다 예상 최대 전류를 구한다. 시뮬레이션 값, 부품 데이터시트(최대 소비 전류, 모터 스톨 전류, 무선 송신 피크), 커넥터 정격을 쓴다.
-2. 폭을 구한다.
+**Procedure**
+1. Find the expected maximum current for each net. Use simulation values, part datasheets (maximum supply current, motor stall current, radio transmit peak), and connector ratings.
+2. Compute the width.
    ```
    python3 scripts/trace_width.py <A> --kind signal|power [--margin 1] [--dt 20]
    ```
-3. 넷별 계산표(넷 / 예상 전류 / 여유 / IPC 폭 / 하한 / 적용 폭)를 보고서에 넣는다.
-4. 커넥터로 다른 보드에 전원을 넘길 수 있으면, 그 전류까지 더해 계산한다.
+3. Put the per-net table (net / expected current / margin / IPC width / floor / applied width) in the report.
+4. If power can pass to another board through a connector, add that current into the calculation.
 
-## 배선 규칙
+## Routing rules
 
-| # | 규칙 | 이유 |
+| # | Rule | Why |
 |---|---|---|
-| W1 | 꺾임은 45° 또는 원호. 90°와 예각은 쓰지 않는다. 선분마다 0°/45°/90°인지(검사 A)와 **두 선이 만나는 꺾임이 90° 이하가 아닌지(검사 E)**를 둘 다 본다 | 예각은 식각액이 고이는 acid trap이 된다. 업계 관례이기도 하다. 선분 각도만 보면 0° 선 + 90° 선의 직각이 통과한다 |
-| W2 | 전원·GND와 중요한 넷을 먼저, 짧고 곧게 그린다. 전원선의 GND 귀환 경로가 전원선 바로 아래(반대면)나 옆에 오게 해서 전원–GND 루프를 작게 한다 | 전압 강하와 루프 면적을 줄인다(TI SZZA009) |
-| W3 | 폭은 전류로 정한다(위 절차) | 발열과 전압 강하 |
-| W4 | 간격 ≥ 0.2 mm (JLC 2층 최소 0.1 mm보다 여유) | 제조 최소값으로 설계하지 않는다 |
-| W5 | GND 면을 끊지 않는다. 귀환 경로가 신호 바로 아래에 오게 한다. **GND는 하나로 두고 나누지 않는다**: 아날로그·디지털 분리는 GND를 쪼개서가 아니라 배치(P3)로 한다. IC의 AGND·DGND 핀은 같은 GND에 잇는다. 나눌 이유가 있으면(큰 전류가 민감한 기준점을 지나는 경우) 이유와 연결점을 보고서에 적는다 | 노이즈와 루프 인덕턴스. 나눈 GND 위를 지나는 신호는 귀환 경로가 끊긴다(ADI 혼합 신호 가이드, Hubing) |
-| W6 | 디커플링 C는 IC 전원 핀 바로 옆(수 mm 안), GND까지 짧게 | 10 mm 선만으로도 고주파에서 효과가 떨어진다 |
-| W7 | 비아는 최소로. 큰 전류 경로에는 비아를 여러 개 쓴다 | 비아 하나의 전류 한계(0.3 mm 비아 약 1 A 내외) |
-| W8 | 패드 중심 방향으로 곧게 들어가고, 트랙이 패드보다 넓지 않게 | 납땜 열 불균형과 툼스톤 현상을 막는다 |
-| W9 | 구리는 보드 외곽에서 ≥ 0.3 mm | 외곽 가공 공차(JLC ±0.2 mm) |
-| W10 | 실크는 패드에서 ≥ 0.15 mm, 글자 높이 ≥ 1.0 mm | 제조 가능 최소 크기 |
-| W11 | **패드 안에 비아 금지.** 비아 가장자리 ~ 패드 가장자리 ≥ 0.25 mm, 사이에 솔더마스크 둑 | 땜납이 비아로 빨려 들어간다(solder wicking). 패드 속 비아는 수지 충전·도금 마감(IPC-4761, 추가 비용)일 때만 |
-| W12 | **SMD 패드**에서는 **패드 축 방향(0°/90°)으로 곧게 ≥ 1 mm** 빠진 뒤 첫 꺾임. **스루홀 패드(둥근·사각 모두)는 예외**: 패드 중심에서 바로 45°로 나가도 되고, 더 짧으면 그쪽을 쓴다. 어느 경우든 0°/45°/90° 밖의 각도는 쓰지 않는다. **티어드롭**을 넣는다 | SMD Entry 규칙(Altium)은 SMD 필렛이 한쪽으로 쏠리지 않게 하려는 것이다. 스루홀은 구멍 둘레 링이 고르게 납땜되므로 해당하지 않는다 |
-| W13 | 같은 부품의 이웃 핀 사이로 다른 넷을 지나갈 때는 **선과 양쪽 패드 간격이 각각 ≥ 0.3 mm**인지 확인한다. 간격이 나오면 비아로 반대면에 넘기는 것보다 같은 면으로 핀 사이를 지나가는 편을 우선한다(W16). 간격이 안 나오면 피한다 | 좁으면 납땜 브리지·수정이 어렵다. 넉넉하면 비아와 반대면 GND 절단을 줄이는 이득이 더 크다 |
-| W14 | 몸체를 보드에 얹는 부품(모듈, 택트 스위치) 아래의 같은 면에는 선을 두지 않는다 | 모듈 바닥 금속·납땜과 닿는다 |
-| W15 | 자동 라우터 결과를 그대로 쓰지 않는다. **경로 계획(넷별 출구 방향·통로)**을 먼저 표로 정하고, 같은 방향 선은 같은 간격으로 나란히 묶고, 한 선의 꺾임은 2~3회 이하. 계획한 꺾는 점을 스크립트로 각도·간격·외곽·몸체 금지 구역·비아-패드 간격 검사한 뒤 적용한다(`pcb_plan_route.py` → `pcb_route_apply.py`) | 자동 결과는 연결은 되지만 잔 꺾임·지그재그로 정돈되지 않는다 |
-| W16 | 2층 보드(4층 이상은 `high-speed-rules.md` M2–M7): **신호는 한 면에 모으고, 신호가 적은 면의 GND 평면을 최대한 끊김 없이 확보한다.** 이것이 목표이고, 비아 수 감소는 그 결과다. 신호는 보통 **부품이 많은 면**에 모은다. 스루홀 부품 사이는 같은 면에서 핀 사이로 지나가게 해서 층 바꿈을 줄인다(W13). 엇갈림은 비아로 짧게(약 5 mm 이하) 넘는다. **전원선도 GND 면을 가로지르지 않게** 한다: 넷마다 두 면의 경로를 그려 보고 GND 면을 덜 가르는 면·경로에 두되 짧게 간다. 가장자리 통로는 시작과 끝이 가장자리 쪽일 때만 쓴다. 가운데에서 가운데로 가는 선을 가장자리로 돌렸다 오는 것은 더 나쁘다. +/− 선이 위아래 면에서 겹치는 것은 결과일 뿐 목표가 아니다. 보고에 **반대면 구리 길이**를 적는다 | 신호 바로 반대면 GND가 끊기면 리턴 전류가 돌아가서 루프가 커진다(Espressif·Altium·MIT 2층 가이드) |
-| W17 | 신호가 패드를 스쳐 지나가지 않고, 패드로 가지를 쳐서(T 분기) 들어간다. 예외: **전원 버스는 디커플링 C를 버스 축에 맞춰 놓고 C 패드 중심을 직선으로 통과**시켜도 된다(패드 축 방향으로 들어가고 나가므로 W20에 맞다) | 납땜·수정이 쉽다. 전원 버스 통과는 가지와 비아를 줄이고 W24 순서를 자연스럽게 만든다 |
-| W18 | **GND 스티칭 비아로 리턴 경로를 만든다**: ① 신호·전원이 층을 바꾸는 비아마다 2 mm 안에 GND 비아 ② 긴 선(4 mm 이상)을 따라 약 4 mm마다 ③ 빈 곳은 약 4 mm 격자. 실크·패드·모듈 몸체 아래는 피한다 | 신호가 층을 바꾸면 리턴 전류도 그 근처에서 층을 바꿔야 루프가 작다 |
-| W19 | **노이즈 선과 민감한 선을 떨어뜨린다.** 스위칭 노드, PWM, 모터·스피커 출력, 클럭과 아날로그·ADC·마이크·센서 선 사이는 선폭의 3배(3W) 이상 띄우거나 사이에 GND를 둔다. 나란히 길게 달리지 않게 한다. 노이즈 선은 보드 가장자리를 따라 돌리지 않는다 | 결합(crosstalk). MIT PCB 강의의 3W 규칙. 가장자리 선은 방사가 크다(TI SZZA009) |
-| W20 | **SMD 사각 패드에는 45°로 들어가지 않는다.** 패드 축 방향으로 곧게 들어간 뒤 꺾는다. **스루홀 패드는 모양과 관계없이 예외**다(헤더 1번 핀 같은 사각 스루홀 패드 포함) | SMD는 필렛이 한쪽으로 쏠린다. `pcb_route_check.py` 검사 F가 SMD만 검사한다 |
-| W21 | **배치 단계에서 배선 위상을 먼저 정한다**: 넷마다 핀 순서를 보고 서로 엇갈리지 않는 통로를 정한 뒤, 필요하면 작은 부품을 옮기거나 MCU 핀 배정을 바꾼다. 핀을 바꿀 때는 스트래핑·부트 핀, 보드에 LED가 달린 핀, ADC·PWM 가능 여부를 데이터시트로 확인하고, 회로도 → ERC → PCB 반영 → 넷 비교 0건까지 확인하고, 펌웨어 핀 변경을 보고한다 | 위상이 막힌 배치에서는 어떤 배선도 반대면을 가른다 |
-| W22 | 보드에 납작하게 얹는 모듈 몸체 아래에는 비아도 두지 않는다 | 모듈 밑면 패드·구리와 닿을 수 있다 |
-| W23 | **신호선은 가능한 한 가장 짧은 경로가 기본이다.** 돌아가는 경로는 간격·GND 면 보호(W16)·노이즈 분리(W19) 같은 이유가 있을 때만 쓰고 그 이유를 보고에 적는다. 통로는 **안쪽 짧은 경로(모듈·소켓 부품 아래, 핀 사이 W13)를 먼저** 검토하고 가장자리로 도는 경로는 그다음이다. 후보끼리 **총 배선 길이·신호 비아 수·반대면 구리 길이**를 계산해 비교한다. 한 패드에서 나가는 같은 넷 출구는 하나로 합친다 | 길이와 비아가 줄면 노이즈·저항·제조 불량 위험이 모두 준다 |
-| W24 | **바이패스·벌크 C는 전원 경로 중간에 둔다**: 전원선 → C 패드 → 부품 전원 핀 순서로 C를 거쳐 들어간다. 이 순서는 배선보다 **배치에서 정해진다**(P9). 전원선이 전원 핀으로 먼저 가고 C를 그 뒤에 가지로 다는 배선(전원선 → 전원 핀 → C)은 쓰지 않는다 | C가 전원 핀 바로 앞에서 순간 전류를 공급하고 노이즈를 거른다 |
-| W25 | 스위칭 레귤레이터는 **입력 C – 스위치 – 다이오드/하이사이드 – 입력 C의 고전류 루프(hot loop)를 가장 작게** 한다. 데이터시트의 레이아웃 예를 그대로 따르고, 피드백 선은 인덕터·스위칭 노드에서 멀리 둔다 | 스위칭 노드가 가장 큰 노이즈원이다(TI SLVA959) |
-| W26 | USB D+/D−는 **같은 길이로 나란히 짝지어**(차동 쌍) 짧게 그리고, 비아와 GND 면 틈을 건너지 않게 한다. Full-speed(12 Mbps)는 관대하지만 습관으로 지킨다. High-speed(480 Mbps) 이상과 다른 차동 인터페이스는 `high-speed-rules.md` DP1–DP9 | 차동 신호 품질. 고속(480 Mbps)부터는 90 Ω 임피던스 제어가 필요하다 |
-| W27 | 써멀 릴리프는 손납땜할 GND 패드에 쓰고, 큰 전류 패드에는 직결(solid)로 잇는다 | 납땜 열 확산 vs 전류 경로 |
-| W28 | **떠 있는 구리를 남기지 않는다.** 채우기(pour)를 다시 만든 뒤, 어느 패드·비아·선에도 닿지 않은 조각(섬)은 지우고, 한 점에만 닿은 조각은 비아를 더해 두 점 이상으로 잇거나 지운다. 좁고 긴 구리 조각도 지운다. pour의 섬 유지 옵션은 끈다. `pcb_route_check.py` 검사 K | 떠 있거나 한 점에만 닿은 구리는 GND 역할을 못 하고 안테나처럼 노이즈를 받는다(TI SZZA009) |
+| W1 | Bends are 45° or arcs. No 90° or acute angles. Check both that each segment is 0°/45°/90° (check A) and that **the bend where two segments meet is not 90° or less (check E)** | Acute angles become acid traps where etchant pools. It is also industry convention. Checking only segment angles lets a right angle of a 0° + 90° segment pass |
+| W2 | Draw power, GND, and important nets first, short and straight. Keep the GND return of a power trace directly under (opposite side) or beside the power trace, so the power–GND loop is small | Reduces voltage drop and loop area (TI SZZA009) |
+| W3 | Width is set by current (procedure above) | Heating and voltage drop |
+| W4 | Clearance ≥ 0.2 mm (margin over JLC 2-layer minimum 0.1 mm) | Do not design at the fab minimum |
+| W5 | Do not break the GND plane. Keep the return path directly under the signal. **Keep one GND and do not split it**: separate analog and digital by placement (P3), not by splitting GND. Tie an IC's AGND and DGND pins to the same GND. If there is a reason to split (large current passing a sensitive reference point), write the reason and the connection point in the report | Noise and loop inductance. A signal passing over a split GND loses its return path (ADI mixed-signal guide, Hubing) |
+| W6 | Decoupling caps right next to the IC power pin (within a few mm), short to GND | Even a 10 mm trace reduces their effect at high frequency |
+| W7 | Minimize vias. Use several vias on high-current paths | Current limit of one via (about 1 A for a 0.3 mm via) |
+| W8 | Enter straight toward the pad center, with the track no wider than the pad | Prevents uneven soldering heat and tombstoning |
+| W9 | Copper ≥ 0.3 mm from the board outline | Outline machining tolerance (JLC ±0.2 mm) |
+| W10 | Silk ≥ 0.15 mm from pads, text height ≥ 1.0 mm | Minimum manufacturable size |
+| W11 | **No vias in pads.** Via edge to pad edge ≥ 0.25 mm, with a solder mask dam between | Solder gets sucked into the via (solder wicking). Via-in-pad only with resin fill and plated cap (IPC-4761, extra cost) |
+| W12 | From **SMD pads**, go **straight along the pad axis (0°/90°) for ≥ 1 mm** before the first bend. **Through-hole pads (round or square) are an exception**: they may exit at 45° directly from the pad center, and if that is shorter, use it. In every case, use no angle other than 0°/45°/90°. Add **teardrops** | The SMD Entry rule (Altium) keeps the SMD fillet from being lopsided. Through-hole rings solder evenly around the hole, so it does not apply |
+| W13 | When passing another net between neighboring pins of the same part, check that **trace-to-pad clearance on each side is ≥ 0.3 mm**. If the clearance is there, prefer passing between pins on the same side over hopping to the other side with vias (W16). If not, avoid it | If narrow, solder bridges and rework are hard. If generous, the benefit of fewer vias and less opposite-side GND cutting is larger |
+| W14 | No traces on the same side under parts whose body sits on the board (modules, tact switches) | They touch the module's bottom metal and solder |
+| W15 | Do not use the autorouter's result as is. First decide a **route plan (per-net exit direction and corridor)** in a table, bundle traces going the same way side by side at equal spacing, and keep bends per trace at 2–3 or fewer. Check the planned bend points with the script for angle, clearance, outline, body keepouts, and via-to-pad clearance, then apply (`pcb_plan_route.py` → `pcb_route_apply.py`) | Autorouted results connect, but are untidy with small jogs and zigzags |
+| W16 | 2-layer boards (4+ layers: `high-speed-rules.md` M2–M7): **gather signals on one side and keep the GND plane on the side with fewer signals as unbroken as possible.** That is the goal; fewer vias is the result. Signals usually go on **the side with more parts**. Between through-hole parts, pass between pins on the same side to reduce layer changes (W13). Cross-overs hop briefly with vias (about 5 mm or less). **Power traces also must not cut across the GND plane**: for each net, sketch the path on both sides and put it on the side/path that cuts the GND plane less, while keeping it short. Use edge corridors only when start and end are near the edge. Routing a center-to-center trace out to the edge and back is worse. +/− traces overlapping on top and bottom is only a result, not a goal. Report **opposite-side copper length** | If GND directly opposite a signal is broken, the return current detours and the loop grows (Espressif, Altium, MIT 2-layer guides) |
+| W17 | Signals do not graze past pads; they branch into the pad (T-branch). Exception: **a power bus may place decoupling caps on the bus axis and pass straight through the C pad centers** (it enters and leaves along the pad axis, so it meets W20) | Easier soldering and rework. Passing through on a power bus reduces branches and vias and makes the W24 order natural |
+| W18 | **Make return paths with GND stitching vias**: ① a GND via within 2 mm of every via where a signal or power trace changes layers ② about every 4 mm along long traces (4 mm or longer) ③ an approximately 4 mm grid in empty areas. Avoid silk, pads, and under module bodies | When a signal changes layers, its return current must also change layers nearby for the loop to stay small |
+| W19 | **Separate noisy traces from sensitive ones.** Between switching nodes, PWM, motor/speaker outputs, clocks and analog/ADC/microphone/sensor traces, leave at least 3× the trace width (3W) or put GND between. Do not run them side by side for long. Do not route noisy traces along the board edge | Coupling (crosstalk). The 3W rule from the MIT PCB lecture. Edge traces radiate more (TI SZZA009) |
+| W20 | **Do not enter SMD square pads at 45°.** Enter straight along the pad axis, then bend. **Through-hole pads are an exception regardless of shape** (including square through-hole pads such as header pin 1) | On SMDs the fillet becomes lopsided. `pcb_route_check.py` check F checks SMDs only |
+| W21 | **Decide routing topology at the placement stage**: for each net, look at the pin order and pick corridors that do not cross each other, then move small parts or change MCU pin assignment if needed. When changing pins, check strapping/boot pins, pins with on-board LEDs, and ADC/PWM capability in the datasheet; confirm schematic → ERC → PCB apply → 0 net differences; and report the firmware pin changes | With a topologically blocked placement, any routing cuts the other side |
+| W22 | No vias either under the body of a module that sits flat on the board | They may touch pads or copper on the module's underside |
+| W23 | **The shortest possible path is the default for signal traces.** Use detours only for reasons such as clearance, GND plane protection (W16), or noise separation (W19), and write the reason in the report. Consider **short inner corridors first (under module/socket parts, between pins per W13)**, and edge detours after that. Compute and compare **total trace length, signal via count, and opposite-side copper length** among candidates. Merge same-net exits from one pad into one | Less length and fewer vias reduce noise, resistance, and manufacturing defect risk alike |
+| W24 | **Put bypass/bulk caps in the middle of the power path**: enter through the C in the order power trace → C pad → part power pin. This order is set **by placement** more than routing (P9). Do not route the power trace to the power pin first and hang the C behind it as a branch (power trace → power pin → C) | The C supplies transient current and filters noise right before the power pin |
+| W25 | For switching regulators, make **the high-current loop (hot loop) input C – switch – diode/high side – input C as small as possible**. Follow the datasheet layout example as is, and keep the feedback trace away from the inductor and switching node | The switching node is the largest noise source (TI SLVA959) |
+| W26 | Route USB D+/D− **paired side by side at equal length** (differential pair) and short, without crossing vias or gaps in the GND plane. Full-speed (12 Mbps) is forgiving, but keep it as a habit. High-speed (480 Mbps) and above and other differential interfaces: `high-speed-rules.md` DP1–DP9 | Differential signal quality. From high-speed (480 Mbps), 90 Ω impedance control is needed |
+| W27 | Use thermal relief on GND pads that will be hand-soldered, and solid connections on high-current pads | Soldering heat spread vs current path |
+| W28 | **Leave no floating copper.** After rebuilding fills (pours), delete pieces (islands) that touch no pad, via, or trace, and either connect pieces touching at only one point at two or more points by adding vias, or delete them. Also delete narrow, long copper slivers. Turn off the pour's keep-islands option. `pcb_route_check.py` check K | Floating or single-point copper does not act as GND and picks up noise like an antenna (TI SZZA009) |
 
-## 실크 규칙
+## Silkscreen rules
 
-| # | 규칙 |
+| # | Rule |
 |---|---|
-| S1 | 실크는 패드·비아와 겹치지 않게(≥ 0.15 mm), 보드 외곽 안에. 겹치면 제조 때 잘려 안 보인다 |
-| S2 | Designator는 높이 1 mm. 모듈 이름·보드 이름은 공간이 있으면 1.5~2 mm. 읽는 방향은 **모두 0°로 통일**(부득이할 때만 90°, 그때도 같은 방향으로 읽히게). 위치는 모든 부품 같은 규칙(오른쪽 아래 우선, 안 되면 오른쪽 → 아래 → 위 → 왼쪽). 세로로 쌓은 소형 부품 묶음은 이름을 같은 쪽 한 줄로 맞춘다. 풋프린트 안 글자도 같은 방향으로 맞춘다 |
-| S2a | **Designator는 부품 외곽선 실크·몸체와 겹치지 않게** 외곽선 밖에 둔다. 겹침 검사 대상에 패드·비아뿐 아니라 **모든 부품의 외곽선 실크와 다른 글자**를 넣는다 |
-| S2b | 헤더·커넥터에는 **핀 이름**을 실크로(Adafruit 방식). 보드 이름·버전은 1곳 |
-| S3 | **모듈마다 무슨 모듈인지 이름을 쓴다**(부품 번호나 기능: "USB-C 충전", "MCU", 모듈 품명) |
-| S4 | **전원·배터리 커넥터에는 + / − 를 핀 옆에 쓴다.** 전원 스위치에는 ON 쪽과 밀 방향(화살표)을 표시한다. 화살표는 방향을 나타내므로 90°여도 된다. **부품의 면이나 방향을 바꾼 뒤에는** 각 +/− 글자에서 가장 가까운 패드가 맞는 넷인지 다시 확인한다 |
-| S5 | **글자는 부품이 달린 면의 실크층에** 둔다: Designator, 모듈 이름, 커넥터 이름·극성, 스위치 표시 모두. 보고 전에 부품 면과 글자 면이 맞는지 표로 확인한다. EasyEDA는 아랫면 실크 글자를 스스로 거울로 그리므로 `pcb_PrimitiveString.create`의 mirror 인자는 **false**로 둔다(true면 두 번 뒤집힌다). 윗면 시점 스냅샷에서 아랫면 글자가 거울 글자로 보이면 맞다 |
-| S6 | 실크 정리는 배선이 끝난 뒤 마지막에 한다. 스크립트로 겹침을 검사하며 배치하고, 층별 스냅샷(윗면 1,3,11,12 / 아랫면 2,4,11,12)으로 눈으로 확인한다 |
-| S7 | 풋프린트에 들어 있는 실크(모듈 이름 등)도 **다른 부품 패드와 겹치는지** 본다. 겹치면 풋프린트를 고쳐(글자 이동·삭제) 보드 글자로 옮긴다. 프로젝트 풋프린트를 고치면 PCB에 바로 반영된다(Design → Update Project Library는 공용 라이브러리 갱신 창이라 쓰지 않는다) |
-| S8 | 극성 부품(다이오드, LED, 전해 C)과 IC 1번 핀에는 표시(띠, 점, 삼각형)가 실크에 보여야 한다. 부품 몸체에 가려지지 않는 위치로 |
+| S1 | Silk does not overlap pads or vias (≥ 0.15 mm) and stays inside the board outline. If it overlaps, it is clipped in fabrication and becomes invisible |
+| S2 | Designator height 1 mm. Module names and the board name 1.5–2 mm if there is room. Reading direction **all unified at 0°** (90° only when unavoidable, and then all reading the same way). Position follows the same rule for every part (below-right first, otherwise right → below → above → left). For a vertically stacked group of small parts, align names in one line on the same side. Text inside footprints also follows the same direction |
+| S2a | **Designators do not overlap part-outline silk or bodies**; place them outside the outline. The overlap check includes not only pads and vias but **every part's outline silk and other text** |
+| S2b | **Pin names** in silk on headers and connectors (Adafruit style). Board name and version in one place |
+| S3 | **Write on every module what it is** (part number or function: "USB-C charging", "MCU", module product name) |
+| S4 | **Write + / − next to the pins of power and battery connectors.** Mark the ON side and slide direction (arrow) on power switches. An arrow indicates direction, so 90° is fine. **After changing a part's side or orientation**, recheck that the pad closest to each +/− text is on the right net |
+| S5 | **Text goes on the silk layer of the side the part is mounted on**: Designator, module name, connector name and polarity, switch marks, all of them. Before reporting, confirm in a table that part side and text side match. EasyEDA mirrors bottom silk text by itself, so keep the mirror argument of `pcb_PrimitiveString.create` **false** (true flips it twice). In a top-view snapshot, bottom text appearing mirrored is correct |
+| S6 | Tidy the silkscreen last, after routing is finished. Place while checking overlaps with the script, and confirm by eye with per-layer snapshots (top 1,3,11,12 / bottom 2,4,11,12) |
+| S7 | Also check whether silk included in a footprint (module name, etc.) **overlaps other parts' pads**. If it does, edit the footprint (move or delete the text) and move it to board text. Editing a project footprint takes effect in the PCB immediately (do not use Design → Update Project Library; it is the shared-library update dialog) |
+| S8 | Polarized parts (diodes, LEDs, electrolytic caps) and IC pin 1 must show a mark (band, dot, triangle) on the silk, in a position not hidden by the part body |
 
-조사 자료: `references/pcb-artwork-research.md` (앱노트·오픈소스 하드웨어 보드·실크 관례·티어드롭).
+Research material: `references/pcb-artwork-research.md` (app notes, open-source hardware boards, silk conventions, teardrops).
 
-## 검토 방법
+## Review method
 
-- 보는 대상에 따라 방법을 나눈다. **모양**(실크 겹침, 선의 정돈, 꺾임 모양)은 층별 스냅샷을 확대해서 본다. **사실**(연결, 끊긴 넷, 간격, 비아 수, 선 개수)은 스크린샷으로 판단하지 않고 텍스트 요약과 스크립트로 본다. 이미지만으로는 끊긴 연결을 거의 찾지 못한다(LLM 배선 실험: 텍스트 0.82, 이미지 0.03).
-- 배선 뒤에는 `scripts/pcb_route_check.py`로 PASS/FAIL 표를 만든다: 넷별 선·비아 수, 0/45/90°가 아닌 선(A), 끝이 떠 있는 선 조각(B), 일직선인데 나뉜 세그먼트(C), 떠 있는 비아(D), 90° 이하 꺾임과 T 분기 예각(E, W1), SMD 사각 패드 축 밖 진입(F, W20), SMD 출구 직진 부족(G, W12), 구리 간격(H, W4), 비아-패드 간격(I, W11), 외곽 여백(J, W9), 떠 있는 구리(K, W28), 층별 반대면 구리 길이(W16). 패드 회전을 반영한다. 끊긴 넷은 `pcb_drc.py`의 위반 목록으로 판정한다. "다 이었다"는 판단이 아니라 이 두 결과로 보고한다.
-- 사용자가 손으로 고친 PCB를 이어 받을 때는 먼저 현재 상태(부품 위치, 선, 비아)를 덤프해 기록하고, 이전 버전과 비교해 무엇을 왜 바꿨는지 배운다. 범위 밖의 배치·배선은 건드리지 않는다.
+- Split the method by what is being looked at. Look at **appearance** (silk overlaps, tidiness of traces, bend shapes) by zooming into per-layer snapshots. Do not judge **facts** (connections, open nets, clearance, via count, trace count) from screenshots; use text summaries and scripts. Images alone almost never find open connections (LLM routing experiment: text 0.82, image 0.03).
+- After routing, make a PASS/FAIL table with `scripts/pcb_route_check.py`: traces and vias per net, traces not at 0/45/90° (A), trace pieces with floating ends (B), straight runs split into segments (C), floating vias (D), bends of 90° or less and acute T-branches (E, W1), off-axis entry into SMD square pads (F, W20), insufficient straight SMD exit (G, W12), copper clearance (H, W4), via-to-pad clearance (I, W11), outline margin (J, W9), floating copper (K, W28), per-layer opposite-side copper length (W16). It accounts for pad rotation. Judge open nets from the violation list of `pcb_drc.py`. Report "everything is connected" from these two results, not from a judgment.
+- When taking over a PCB the user edited by hand, first dump and record the current state (part positions, traces, vias), and compare with the previous version to learn what was changed and why. Do not touch placement or routing outside the scope.
 
-## 메모
+## Notes
 
-- 같은 종류 부품은 같은 방향으로 놓는다(조립·검사가 쉽다).
-- 직렬 저항·필터(USB 22–33 Ω, UART TX 직렬 R)는 신호를 내보내는 칩 쪽 핀 가까이 둔다.
-- 테스트 포인트는 전원 레일마다, 프로브가 닿는 곳에(지름 1 mm 이상 노출 패드). 신호 테스트 포인트 옆에는 GND 측정점을 함께 둔다(`design-checklist.md` D10).
-- 노출 패드(EP)가 있는 부품과 열이 나는 레귤레이터·드라이버는 데이터시트 권장대로 EP에 써멀 비아를 두고 GND 구리 면적을 넓게 잇는다(`design-checklist.md` D14).
-- 부품 사이 최소 간격(courtyard)은 약 0.25 mm(IPC-7351 B 수준). 손납땜 부품은 인두가 들어갈 여유를 더 둔다.
-- 제조 파일을 내기 전에 EasyEDA 3D 화면으로 부품 높이, 직각 커넥터 방향, 케이블·USB가 꽂히는 쪽이 막히지 않는지 보고 스크린샷을 리뷰에 넣는다.
-- EasyEDA 내장 자동 배선 API(`pcb_Document.autoRouting`)와 Freerouting은 기본 절차로 쓰지 않는다. 계획 배선(W15)을 쓴다.
-- **큰 전류 선 솔더마스크 열기**: 폭을 더 키울 수 없을 때 마스크를 열고(윗면·아랫면 Solder Mask 층에 같은 모양) 납을 올려 단면적을 늘리는 방법이 있다. 올라가는 납 두께가 일정하지 않아 계산에 넣기 어렵다. 먼저 폭 늘리기, 양면에 같은 선을 깔고 비아 여러 개로 잇기, 2 oz 구리를 검토하고, 마스크 열기는 여유분으로만 쓴다.
-- **노출 패드(EP) 솔더 페이스트**: 큰 EP에 페이스트를 통째로 바르면 부품이 뜨거나 땜납이 넘친다. 데이터시트 권장대로 여러 칸으로 나눠 면적의 약 50–80%만 바른다(창살 모양). EasyEDA 풋프린트가 대개 처리하지만, 조립을 맡길 때 Paste 층을 확인한다.
-- **채우기는 꽉 찬(solid) 채우기가 기본**이다. 격자(hatch) 채우기는 굽는 보드(플렉스)나 특별한 이유가 있을 때만 쓴다. 일반 보드는 JLCPCB도 solid를 권한다.
+- Place parts of the same type in the same orientation (easier assembly and inspection).
+- Put series resistors and filters (USB 22–33 Ω, UART TX series R) close to the pin of the chip that drives the signal.
+- Test points on every power rail, where a probe can reach (exposed pad ≥ 1 mm diameter). Put a GND measurement point next to signal test points (`design-checklist.md` D10).
+- For parts with an exposed pad (EP) and for regulators and drivers that get hot, put thermal vias in the EP as the datasheet recommends and connect a wide GND copper area (`design-checklist.md` D14).
+- Minimum spacing between parts (courtyard) is about 0.25 mm (IPC-7351 B level). Leave more room for a soldering iron around hand-soldered parts.
+- Before releasing fabrication files, look in the EasyEDA 3D view at part heights, right-angle connector orientation, and whether the side cables/USB plug into is blocked, and put a screenshot in the review.
+- Do not use EasyEDA's built-in autorouting API (`pcb_Document.autoRouting`) or Freerouting as the default procedure. Use planned routing (W15).
+- **Opening solder mask on high-current traces**: when the width cannot grow further, you can open the mask (same shape on the top/bottom Solder Mask layers) and add solder to increase the cross-section. The added solder thickness is not uniform, so it is hard to include in the calculation. First consider widening the trace, running the same trace on both sides tied with several vias, or 2 oz copper; use mask opening only as extra margin.
+- **Solder paste on exposed pads (EP)**: pasting a large EP solid makes the part float or solder overflow. Split it into several windows as the datasheet recommends and apply only about 50–80% of the area (windowpane pattern). EasyEDA footprints usually handle this, but check the Paste layer when outsourcing assembly.
+- **Solid fill is the default.** Use hatched fill only for boards that bend (flex) or for a specific reason. For ordinary boards JLCPCB also recommends solid.
 
-## 출처
+## Sources
 
-- JLCPCB 부품 배치 가이드: https://jlcpcb.com/blog/pcb-component-placement-guide-2026
-- JLCPCB 배선 규칙: https://jlcpcb.com/blog/pcb-routing-rules-best-practices
-- JLCPCB 보드 외곽 설계: https://jlcpcb.com/blog/pcb-board-outline
-- JLCPCB 트랙·패드 손상 방지: https://jlcpcb.com/blog/how-to-avoid-damaged-traces-and-pads
-- 패드 속 비아와 solder wicking (JLCPCB): https://jlcpcb.com/blog/via-in-pad-in-pcb
+- JLCPCB component placement guide: https://jlcpcb.com/blog/pcb-component-placement-guide-2026
+- JLCPCB routing rules: https://jlcpcb.com/blog/pcb-routing-rules-best-practices
+- JLCPCB board outline design: https://jlcpcb.com/blog/pcb-board-outline
+- JLCPCB avoiding damaged traces and pads: https://jlcpcb.com/blog/how-to-avoid-damaged-traces-and-pads
+- Via-in-pad and solder wicking (JLCPCB): https://jlcpcb.com/blog/via-in-pad-in-pcb
 - Solder escape/wick (Eurocircuits): https://www.eurocircuits.com/pcb-assembly-guidelines-solder-escape-wick/
-- MIT PCB 강의 4 (3W, 써멀 릴리프): https://pcb.mit.edu/archive/IAP2024/lectures/lecture_04
-- Espressif PCB 레이아웃(2층, 안테나 keep-out): https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c3/pcb-layout-design.html
-- TI SLVA959 스위칭 전원 레이아웃: https://www.ti.com/document-viewer/lit/html/SLVA959B/GUID-6DD955E8-D335-46E1-8D60-031CDD9B0408
-- IPC-2221 대 IPC-2152 (Altium): https://resources.altium.com/p/ipc-2221-vs-2152-truth-about-pcb-trace-current-ratings
-- PCB 선폭 계산기 (DigiKey): https://www.digikey.com/en/resources/conversion-calculators/conversion-calculator-pcb-trace-width
-- 90°/45° 꺾임 (Altium): https://resources.altium.com/p/pcb-routing-angle-myths-45-degree-angle-versus-90-degree-angle
-- 모따기 (Cadence): https://resources.pcb.cadence.com/home/everything-you-ever-wanted-to-know-about-chamfering-in-pcb-design-3
-- TI SZZA009 EMI 저감 PCB 설계: https://ti.com/lit/pdf/SZZA009
-- ADI 혼합 신호 PCB 가이드: https://www.analog.com/en/resources/analog-dialogue/articles/what-are-the-basic-guidelines-for-layout-design-of-mixed-signal-pcbs.html
-- ST AN2867 발진기 설계 가이드: https://www.st.com/resource/en/application_note/an2867-oscillator-design-guide-for-stm32-microcontrollers-stmicroelectronics.pdf
-- AltiumLive 풋프린트 실수: https://resources.altium.com/p/diabolical-footprint-mistakes-and-how-avoid-them-altiumlive-2022
-- LLM 배선 실험 (KiCad 포럼): https://forum.kicad.info/t/two-months-of-testing-llms-on-pcb-autorouting-what-worked-what-didnt-and-whats-left-to-try-open-archive/72250
+- MIT PCB lecture 4 (3W, thermal relief): https://pcb.mit.edu/archive/IAP2024/lectures/lecture_04
+- Espressif PCB layout (2-layer, antenna keep-out): https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c3/pcb-layout-design.html
+- TI SLVA959 switching power layout: https://www.ti.com/document-viewer/lit/html/SLVA959B/GUID-6DD955E8-D335-46E1-8D60-031CDD9B0408
+- IPC-2221 vs IPC-2152 (Altium): https://resources.altium.com/p/ipc-2221-vs-2152-truth-about-pcb-trace-current-ratings
+- PCB trace width calculator (DigiKey): https://www.digikey.com/en/resources/conversion-calculators/conversion-calculator-pcb-trace-width
+- 90°/45° bends (Altium): https://resources.altium.com/p/pcb-routing-angle-myths-45-degree-angle-versus-90-degree-angle
+- Chamfering (Cadence): https://resources.pcb.cadence.com/home/everything-you-ever-wanted-to-know-about-chamfering-in-pcb-design-3
+- TI SZZA009 PCB design for EMI reduction: https://ti.com/lit/pdf/SZZA009
+- ADI mixed-signal PCB guide: https://www.analog.com/en/resources/analog-dialogue/articles/what-are-the-basic-guidelines-for-layout-design-of-mixed-signal-pcbs.html
+- ST AN2867 oscillator design guide: https://www.st.com/resource/en/application_note/an2867-oscillator-design-guide-for-stm32-microcontrollers-stmicroelectronics.pdf
+- AltiumLive footprint mistakes: https://resources.altium.com/p/diabolical-footprint-mistakes-and-how-avoid-them-altiumlive-2022
+- LLM routing experiment (KiCad forum): https://forum.kicad.info/t/two-months-of-testing-llms-on-pcb-autorouting-what-worked-what-didnt-and-whats-left-to-try-open-archive/72250

@@ -1,174 +1,176 @@
 ---
 name: easyeda-circuit-workflow
-description: EasyEDA Pro로 회로도를 그리고, 부품 선정(JLCPCB 재고·Basic 우선), 검증(ERC·회로 체크리스트·배치 검사·SPICE 시뮬레이션)하고, PCB 아트웍(배치·전류 기반 선폭·배선·DRC·Gerber/BOM 출력)까지 하는 워크플로와, 4층 스택업·고속 신호·차동 쌍(USB·이더넷 등) 규칙, 실제 리뷰에서 지적받은 배치 규칙 모음. EasyEDA/嘉立创EDA로 회로도 그리기, 회로도 정리·리뷰, 회로 검증, PCB 배치·배선·선폭 결정, 4층·임피던스·차동 쌍 설계, 제조 파일 출력을 할 때는 반드시 이 스킬을 먼저 쓴다. 사용자가 "회로 그려줘", "아트웍 해줘", "PCB 만들어", "선폭 얼마로", "회로도 보기 좋게"처럼 말해도 해당된다. API 호출 문법 자체는 easyeda-api-skill을 함께 참고한다.
+description: Workflow for drawing schematics in EasyEDA Pro, selecting parts (JLCPCB stock, Basic first), verifying (ERC, circuit checklist, layout check, SPICE simulation), and doing PCB artwork (placement, current-based trace width, routing, DRC, Gerber/BOM output), plus 4-layer stackup, high-speed signal and differential-pair (USB, Ethernet, etc.) rules and placement rules collected from real reviews. Always use this skill first when drawing schematics in EasyEDA/嘉立创EDA, cleaning up or reviewing a schematic, verifying a circuit, deciding PCB placement, routing or trace width, designing 4-layer/impedance/differential pairs, or exporting fabrication files. Korean triggers also apply - 회로도, 회로 그려줘, 회로 검증, PCB 아트웍, 아트웍 해줘, PCB 만들어, 배치, 배선, 선폭, 선폭 얼마로, 회로도 보기 좋게, 거버, 4층, 차동 쌍. For API call syntax itself, also consult easyeda-api-skill.
 ---
 
-# EasyEDA 회로 설계 워크플로
+# EasyEDA circuit design workflow
 
-어떤 보드를 만들든 쓰는 작업 순서와 기본 규칙·업계 관례다. 목표는 **연결이 맞는 것**만이 아니라 **사람이 한눈에 읽을 수 있고, 수치에 근거가 있는 설계**다. 규칙은 AI 설계를 사람이 리뷰하며 반복해서 나온 지적과 반도체 회사·PCB 업체 가이드에서 왔다. 처음부터 이 규칙을 지켜 시행착오를 줄이는 것이 이 스킬의 핵심이다.
+The work order, base rules, and industry conventions to use for any board. The goal is not only **correct connections** but **a design a person can read at a glance, with numbers that have a basis**. The rules come from feedback repeated while people reviewed AI designs, and from semiconductor-vendor and PCB-fab guides. The core of this skill is to follow these rules from the start and cut down trial and error.
 
-핵심 원칙 다섯 가지:
-1. **부품은 그때그때 검색해서** JLCPCB 재고 → Basic → 싼 것 순으로 고른다.
-2. **회로도는 읽기 쉽게**: 기능 블록, 짧은 와이어, 넷 플래그, 통일된 라벨 위치.
-3. **배치가 배선을 정한다**: 배선을 생각하며 배치하고, 꼬이면 배치부터 고친다.
-4. **수치에는 근거가 있다**: 선폭은 넷별 전류로, 부품 값은 계산으로.
-5. **결과는 다시 읽어서 확인한다**: API 성공 응답이나 스크린샷이 아니라 넷리스트·DRC·검사 스크립트로.
+Reports to the user are written in Korean.
 
-## 먼저 읽을 것
+Five core principles:
+1. **Search for parts each time** and pick in the order JLCPCB in stock → Basic → cheaper.
+2. **Make the schematic easy to read**: functional blocks, short wires, net flags, uniform label positions.
+3. **Placement decides routing**: place with routing in mind, and if routes tangle, fix the placement first.
+4. **Numbers have a basis**: trace width from per-net current, part values from calculation.
+5. **Confirm results by reading them back**: with netlists, DRC, and check scripts, not with API success responses or screenshots.
 
-- API를 호출하기 전: `references/api-pitfalls.md`. 막혔던 호출과 우회법이 있다.
-- 회로도를 그리거나 고칠 때: `references/schematic-rules.md`
-- PCB 작업을 할 때: `references/pcb-rules.md`. 선폭 계산 절차가 있다.
-- 4층 이상이거나 고속 신호·차동 쌍(USB High-speed, 이더넷, HDMI, MIPI, 빠른 클럭)이 있을 때: `references/high-speed-rules.md`. 스택업, 기준면, 임피던스, 길이 맞춤 규칙이 있다.
-- 부품을 고를 때: `references/part-selection.md`
-- 회로를 검토할 때: `references/design-checklist.md`
+## Read first
 
-스크립트는 이 스킬의 `scripts/`에 있다. 아래 명령의 `scripts/...`는 **이 SKILL.md가 있는 폴더 기준 경로**다. 다른 작업 폴더에서 실행할 때는 스킬 폴더의 절대 경로를 붙인다(예: `python3 <스킬 폴더>/scripts/pcb_drc.py`). 스크립트끼리는 자기 폴더에서 `eda_exec.py`를 찾으므로 어디서 실행해도 된다. 사용자 프로젝트에 같은 이름의 사본(`scripts/`, `sim/`)이 있으면 그쪽을 써도 된다.
+- Before calling the API: `references/api-pitfalls.md`. It lists calls that got stuck and their workarounds.
+- When drawing or editing a schematic: `references/schematic-rules.md`
+- When doing PCB work: `references/pcb-rules.md`. It has the trace-width procedure.
+- For 4+ layers, or when there are high-speed signals or differential pairs (USB High-speed, Ethernet, HDMI, MIPI, fast clocks): `references/high-speed-rules.md`. It has stackup, reference plane, impedance, and length-matching rules.
+- When choosing parts: `references/part-selection.md`
+- When reviewing a circuit: `references/design-checklist.md`
 
-## 0. 연결 확인
+Scripts are in this skill's `scripts/`. `scripts/...` in the commands below is **relative to the folder that holds this SKILL.md**. When running from another working folder, prefix the absolute path of the skill folder (e.g. `python3 <skill folder>/scripts/pcb_drc.py`). Scripts find `eda_exec.py` in their own folder, so they can run from anywhere. If the user's project has copies with the same names (`scripts/`, `sim/`), those may be used instead.
+
+## 0. Check the connection
 
 ```bash
 python3 scripts/eda_exec.py 'return await eda.dmt_Project.getCurrentProjectInfo();'
 ```
-연결되지 않으면 `api-pitfalls.md`의 "연결" 절을 따른다. 브리지 서버는 사용자에게 띄워 달라고 한다.
+If it does not connect, follow the "Connection" section of `api-pitfalls.md`. Ask the user to start the bridge server.
 
-## 0.3 요구사항과 블록도
+## 0.3 Requirements and block diagram
 
-부품을 고르기 전에 표 하나와 블록도 하나를 만든다. 사용자가 말하지 않은 항목은 가정을 적고 확인받는다.
+Before choosing parts, make one table and one block diagram. For items the user did not state, write down an assumption and get it confirmed.
 
-| 항목 | 예 |
+| Item | Example |
 |---|---|
-| 입력 전원 | 종류(USB, 배터리, 어댑터), 전압 범위 |
-| 레일 | 레일별 전압과 최대 전류(피크 부하 포함) |
-| 기능·부하 | 센서, 출력, 통신, 사람이 보고 만지는 부품 |
-| 기구 | 보드 크기 한도, 커넥터·버튼·디스플레이 위치, 장착 구멍 |
-| 제작 | 손납땜 / JLC 조립, 층 수 |
-| 고속 신호 | 고속 넷 목록(인터페이스, 목표 임피던스, 길이차 한도), 차동 쌍. 에지 기준으로 판단한다(`high-speed-rules.md` H1) |
+| Input power | Type (USB, battery, adapter), voltage range |
+| Rails | Voltage and maximum current per rail (including peak load) |
+| Functions/loads | Sensors, outputs, communication, parts people see and touch |
+| Mechanical | Board size limit, connector/button/display positions, mounting holes |
+| Assembly | Hand soldering / JLC assembly, layer count |
+| High-speed signals | List of high-speed nets (interface, target impedance, length-mismatch limit), differential pairs. Judge by edge rate (`high-speed-rules.md` H1) |
 
-블록도는 전원 흐름과 신호 흐름을 함께 그린다. 이 표가 D11(전원 예산), D14(발열), 선폭 계산, 층 수 결정(M1)의 입력이 된다.
+The block diagram shows power flow and signal flow together. This table is the input to D11 (power budget), D14 (thermal), the trace-width calculation, and the layer-count decision (M1).
 
-## 0.5 부품 선정
+## 0.5 Part selection
 
-1. **JLCPCB에 재고가 있는 부품**을 우선한다.
-2. 후보가 여럿이면 **Basic → Preferred Extended → Extended** 순으로 고른다. Extended는 부품 종류마다 로딩비가 붙는다.
-3. 같은 스펙이면 **더 싼 것**을 고른다.
-4. 부품은 그때그때 검색한다.
+1. Prefer **parts JLCPCB has in stock**.
+2. When there are several candidates, choose in the order **Basic → Preferred Extended → Extended**. Extended adds a loading fee per part type.
+3. With equal specs, choose **the cheaper one**.
+4. Search for parts each time.
    ```bash
    python3 scripts/jlc_part_lookup.py "10k 0402"
    ```
-   고른 C 번호로 EasyEDA 라이브러리에서 찾아 놓고(`lib_Device.getByLcscIds`), 놓은 뒤 C 번호 속성이 남았는지 다시 읽는다.
-5. 손납땜 모듈(MCU 개발 보드, 충전 모듈 등)은 예외로 하고 보고서에 그렇게 적는다. 자세한 내용은 `references/part-selection.md`.
+   Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and place it, then read back that the C-number property is still there after placing.
+5. Hand-soldered modules (MCU dev boards, charger modules, etc.) are an exception; say so in the report. Details in `references/part-selection.md`.
 
-## 1. 회로도
+## 1. Schematic
 
-1. 회로를 기능 블록으로 나누고 블록마다 흐름을 정한다.
-   - 흐름은 대체로 위→아래, 왼→오른쪽이다. 절대 규칙은 아니다.
-   - **직렬 소자라고 무조건 세로로 놓지 않는다.** 읽기 쉬운 방향을 고르되, **한 체인 안에서는 방향을 통일한다.**
-   - 선이 두 번 이상 꺾이면 부품 방향을 바꿔 본다.
-2. 부품을 바짝 붙인다(핀 사이 5–10). 블록 사이는 플래그나 넷 라벨로 잇는다.
-3. 가까운 전원/GND 플래그는 높이를 맞춘다.
-4. 회로를 타이틀 블록과 프레임에서 떨어진 빈 영역으로 옮긴다.
-5. 주요 넷에 이름(LED_A, 3V3 …)을 붙인다. 전원 넷 이름에는 전압을 쓴다(`3V3`, `5V`, `VBAT`, `VCC`만 쓰지 않음). 자동으로 생긴 라벨이 겹치면 옮긴다.
-   - 핀 번호·이름은 라이브러리 심볼이나 데이터시트에서 확인한다. 기억으로 쓰지 않는다. 라이브러리에 없는 부품이면 멈추고 묻는다.
-   - 의도적으로 비운 핀에는 No-Connect 표시를 한다.
-   - 차동 쌍은 `<이름>_P`/`<이름>_N`으로 이름을 짝지어 붙이고, 고속 넷에는 목표 임피던스·길이차를 배치 메모로 단다(L17).
-   - 아트웍에서 지켜야 할 의도는 배치 메모로 단다: "이 C는 전원 핀 옆", "이 선 최대 1 A", "노이즈원과 떨어뜨림"(`schematic-rules.md` L16).
-6. Designator/Value는 **모든 부품에서 같은 위치(기본값: 부품 오른쪽 또는 오른쪽 아래), 1그리드 이내로 통일**한다.
-7. 검증을 돌린다.
+1. Split the circuit into functional blocks and decide the flow of each block.
+   - Flow is usually top→bottom, left→right. It is not an absolute rule.
+   - **Do not automatically place series parts vertically.** Choose the direction that reads best, but **keep one direction within a chain.**
+   - If a wire bends twice or more, try rotating the part.
+2. Place parts tightly (5–10 between pins). Connect blocks with flags or net labels.
+3. Align the heights of nearby power/GND flags.
+4. Move the circuit into an empty area away from the title block and frame.
+5. Name the main nets (LED_A, 3V3 …). Put the voltage in power net names (`3V3`, `5V`, `VBAT`; not just `VCC`). Move auto-generated labels if they overlap.
+   - Check pin numbers and names against the library symbol or datasheet. Do not write them from memory. If the part is not in the library, stop and ask.
+   - Mark intentionally unused pins with No-Connect.
+   - Name differential pairs as matching `<name>_P`/`<name>_N`, and attach target impedance and length mismatch to high-speed nets as placement notes (L17).
+   - Attach intent that the artwork must respect as placement notes: "this C next to the power pin", "this trace max 1 A", "keep away from noise source" (`schematic-rules.md` L16).
+6. Keep Designator/Value **in the same position on every part (default: right of or below-right of the part), consistent within 1 grid**.
+7. Run verification.
    ```bash
-   python3 scripts/sch_erc.py                          # ERC, 0건이어야 함
-   python3 scripts/sch_layout_check.py --parts U1,R1,C1  # 배치 규칙 L4–L10, L12, L15, R3, R8
+   python3 scripts/sch_erc.py                          # ERC, must be 0
+   python3 scripts/sch_layout_check.py --parts U1,R1,C1  # layout rules L4–L10, L12, L15, R3, R8
    ```
-   시트가 여러 장이면 `--page <번호|이름>`이나 `--all-pages`를 쓴다. 시트·PCB 목록은 `python3 scripts/eda_exec.py --docs`로 본다. 회로도·PCB를 읽는 다른 스크립트도 `--page`, `--pcb`를 받는다.
-8. 스크린샷을 확대해서 눈으로 확인한다(`scripts/sch_snap.py`로 영역을 지정해 저장하거나 화면 제어 도구의 확대 기능). 자동 검사가 못 잡는 겹침과 어색함을 본다. "겹침 없음"이라고 쓰기 전에 글자를 하나씩 읽어 본다.
-9. **회로 체크리스트**(`references/design-checklist.md`)를 돈다. D1–D15 규칙 검사(풋프린트 대조, 발열 계산, 시험용 패드 포함) 다음에 넷리스트를 다시 읽으며 의미 검토(TX/RX, 핀 기능, 로직 레벨)를 한다.
+   For multiple sheets use `--page <number|name>` or `--all-pages`. List sheets and PCBs with `python3 scripts/eda_exec.py --docs`. Other scripts that read schematics or PCBs also accept `--page`, `--pcb`.
+8. Zoom into screenshots and check by eye (save a region with `scripts/sch_snap.py`, or use the zoom of a screen-control tool). Look for overlaps and awkwardness the automatic checks miss. Before writing "no overlaps", read every piece of text one by one.
+9. Go through the **circuit checklist** (`references/design-checklist.md`). After the D1–D15 rule checks (including footprint cross-check, thermal calculation, and test pads), re-read the netlist for a meaning review (TX/RX, pin functions, logic levels).
 
-사용자가 직접 그린 부분은 건드리지 않는다. 검사에서 걸리더라도 보고만 한다. 사용자가 손으로 고친 회로도나 배치를 이어서 작업할 때는 **먼저 현재 상태(부품 위치, 와이어, 라벨)를 읽어 기록**하고 그 위에서 고친다. 작업 범위 밖의 배치는 그대로 둔다.
+Do not touch parts the user drew themselves. Even if a check flags them, only report it. When continuing on a schematic or placement the user edited by hand, **first read and record the current state (part positions, wires, labels)** and edit on top of it. Leave placement outside the scope of work as it is.
 
-**작업 결과는 다시 읽어서 확인한다.** API의 성공 응답이나 "다 했다"는 판단을 믿지 않는다(`api-pitfalls.md`의 "결과 확인").
+**Confirm work results by reading them back.** Do not trust the API's success response or a judgment that "it's done" (`api-pitfalls.md` "Confirming results").
 
-## 2. 시뮬레이션 (가능한 회로만)
+## 2. Simulation (only for circuits that allow it)
 
 ```bash
 python3 scripts/easyeda_to_spice.py --fetch --save-netlist sim/x.netlist.json --vsrc +5V=5 -o sim/x.cir --run
 ```
-ngspice가 필요하다. 지원 소자는 R/C/L/D/LED뿐이다. 넷별 전류는 PCB 선폭을 계산할 때 그대로 쓴다.
+Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents directly when calculating PCB trace width.
 
 ## 3. PCB
 
-1. 반영할 부품만 PCB로 보낸다. 참고용 회로는 회로도에서 `addIntoPcb:false`로 빼 둔다. 단, 사용자 회로라면 먼저 물어본다.
-2. 회로도를 PCB에 반영하기 전후로 넷을 비교한다.
+1. Send only the parts to be built to the PCB. Exclude reference circuits in the schematic with `addIntoPcb:false`. If it is the user's circuit, ask first.
+2. Compare nets before and after applying the schematic to the PCB.
    ```bash
-   python3 scripts/sync_check.py     # 반영 전: 무엇이 바뀔지 / 반영 후: 차이 0이어야 함
+   python3 scripts/sync_check.py     # before: what will change / after: must be 0 differences
    ```
-   `importChanges()`를 부르면 확인 창이 뜬다. computer-use로 항목을 확인하고 적용한다.
-3. 회로도의 배치 메모(L16)를 목록으로 뽑아 배치 체크리스트로 쓴다. 배치는 순서대로 한다: 기구 고정 부품(커넥터, 버튼, 디스플레이, 안테나) → 핵심 부품 → 보조 소자 → 나머지. 보드는 작게, 모서리는 둥글게 한다. 입력 커넥터는 가장자리에 두고, 흐름은 회로도와 같은 방향으로 한다.
-   - 영역을 나눈다. 노이즈원(스위칭 전원, 모터·스피커 구동, 클럭)과 민감부(아날로그, ADC, 마이크, 센서)를 떨어뜨린다(`pcb-rules.md` P3, W19).
-   - 주요 부품(MCU, 디스플레이, 큰 모듈)은 보드 기준 축에 맞춰 균형 있게 놓는다. 작은 부품 때문에 한쪽으로 밀지 않는다(P10). 사람이 보는 부품은 바깥을 향하게(P11).
-   - 크리스털은 MCU 옆, ESD 보호 소자는 커넥터 옆에 둔다(P13, P14).
-   - 무선 모듈 안테나 아래와 앞에는 구리·부품을 두지 않는다(P7).
-   - 배선을 생각하면서 위치를 정한다. 주요 전원 경로를 그려 보고, 꼬이면 배치를 먼저 고친다(P9).
-   - **배선 전에 배치 스크린샷을 한 번 리뷰**한다.
-4. **선폭은 넷마다 전류로 계산한다.** 아무 값이나 쓰지 않는다.
+   Calling `importChanges()` opens a confirmation dialog. Check the items with computer-use and apply.
+3. Extract the schematic's placement notes (L16) as a list and use it as the placement checklist. Place in this order: mechanically fixed parts (connectors, buttons, displays, antennas) → key parts → supporting components → the rest. Keep the board small and round the corners. Put input connectors on the edge, and make the flow match the schematic's direction.
+   - Split into zones. Keep noise sources (switching supplies, motor/speaker drivers, clocks) away from sensitive parts (analog, ADC, microphones, sensors) (`pcb-rules.md` P3, W19).
+   - Place major parts (MCU, display, large modules) balanced on the board's reference axes. Do not push them to one side because of small parts (P10). Parts people look at face outward (P11).
+   - Crystal next to the MCU, ESD protection next to the connector (P13, P14).
+   - No copper or parts under and in front of a wireless module's antenna (P7).
+   - Decide positions while thinking about routing. Sketch the main power paths, and if they tangle, fix the placement first (P9).
+   - **Review a placement screenshot once before routing.**
+4. **Calculate trace width per net from current.** Do not use arbitrary values.
    ```bash
-   python3 scripts/trace_width.py <예상최대전류A> --kind signal|power [--margin 1] [--dt 20]
+   python3 scripts/trace_width.py <expected max current A> --kind signal|power [--margin 1] [--dt 20]
    ```
-   설계 폭은 max(IPC-2221 폭(전류×여유), 하한)이다. 여유는 평균·전형 전류면 ×2, 이미 모든 부하의 피크를 더한 최악값이면 ×1이다. 하한은 신호 0.25 mm, 전원·GND 0.4 mm다.
-   **고속 넷은 전류가 아니라 임피던스로 폭을 정한다.** 층 수를 정하고(M1), 제조사 스택업을 고른 뒤 제조사 임피던스 계산기로 층별 폭·쌍 간격을 구한다(M4, H5). 4층 기본 구성은 L1 신호 / L2 GND / L3 전원 / L4 신호(M2). EasyEDA에서 층 수를 바꾸고 차동 쌍을 등록한다(`api-pitfalls.md`의 "층 수·내층", "차동 쌍").
-5. **배선은 자동 라우터 결과를 그대로 쓰지 않는다.** 넷마다 핀 출구 방향과 통로를 표로 정하고(계획 배선), 스크립트로 각도·간격·외곽·몸체 금지 구역을 검사한 뒤 적용한다(W15, `api-pitfalls.md`의 "PCB 배선·실크 스크립트").
+   Design width is max(IPC-2221 width (current × margin), floor). The margin is ×2 for average/typical current and ×1 for a worst case that already sums every load's peak. The floor is 0.25 mm for signals and 0.4 mm for power/GND.
+   **High-speed nets get their width from impedance, not current.** Decide the layer count (M1), choose the fab's stackup, then get per-layer width and pair spacing from the fab's impedance calculator (M4, H5). The default 4-layer build is L1 signal / L2 GND / L3 power / L4 signal (M2). Change the layer count and register differential pairs in EasyEDA (`api-pitfalls.md` "Layer count / inner layers", "Differential pairs").
+5. **Do not use the autorouter's result as is.** For each net, decide the pin exit direction and corridor in a table (planned routing), check angles, clearances, outline, and body keepouts with the script, then apply (W15, `api-pitfalls.md` "PCB routing and silkscreen scripts").
    ```bash
-   python3 scripts/pcb_route_check.py --save pcb_dump.json                          # 패드·외곽 덤프
-   python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json  # 계획 JSON 검사 + GND 스티칭 비아
-   python3 scripts/pcb_route_apply.py route_out.json                                # 통과한 계획만 적용
+   python3 scripts/pcb_route_check.py --save pcb_dump.json                          # dump pads and outline
+   python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json  # check plan JSON + GND stitching vias
+   python3 scripts/pcb_route_apply.py route_out.json                                # apply only a plan that passed
    ```
-   계획 JSON 형식은 `pcb_plan_route.py` 머리말에 있다. 사용자가 손으로 고친 배선이 있으면 `--with-existing`(장애물로 포함)과 `pcb_route_apply.py --nets`(지울 넷 한정)로 범위를 좁힌다.
-   - 꺾임은 45°만 쓴다. 90°와 예각 꺾임은 쓰지 않는다(W1).
-   - **SMD 패드**에서는 0°/90°로 곧게 나온 뒤 45°로 꺾는다. **스루홀 패드는 사각이어도 예외**라서 바로 45°로 나가도 된다(W12, W20).
-   - 신호선은 가능한 한 가장 짧은 경로로 그린다. 돌아가면 이유를 적는다(W23).
-   - 같은 방향 선은 나란히 묶는다. 핀 사이 통과는 양쪽 간격 ≥ 0.3 mm일 때만 한다(W13).
-   - 통로는 안쪽 짧은 경로부터 검토하고, 후보끼리 총 길이·신호 비아 수·반대면 구리 길이를 비교한다(W23). 전원선도 GND 면을 가로지르지 않는 면을 고른다(W16).
-   - 패드 안·패드 가장자리 0.25 mm 이내에 비아를 두지 않는다.
-   - 2층 보드는 신호를 부품이 많은 면에 모으고, 신호가 적은 면의 GND 평면을 최대한 끊김 없이 남긴다. 전원선도 GND 면을 덜 가르는 짧은 경로로 간다. 가장자리로 돌리는 것은 시작·끝이 가장자리 쪽일 때만이다(W16). 구리는 외곽에서 0.3 mm 이상 띄운다.
-   - 바이패스·벌크 C는 "전원선 → C → 전원 핀" 순서로 거쳐 가게 한다. 이 순서는 배치에서 정해지므로 C를 공급 쪽과 전원 핀 사이에 놓는다(W24, P9).
-   - GND는 하나로 두고 나누지 않는다. 아날로그·디지털 분리는 배치로 한다(W5).
-   - GND 스티칭 비아: 층이 바뀌는 신호 비아 옆, 긴 선 옆, 빈 곳 격자.
-   - 채우기를 다시 만든 뒤 떠 있는 구리 섬과 한 점에만 닿은 조각을 없앤다(W28).
-   - 스위칭 레귤레이터는 고전류 루프를 가장 작게(W25), USB D+/D−는 짝지어 나란히(W26).
-   - **고속·차동 넷은 먼저**, 끊기지 않은 기준면 위로 그린다: 면의 틈을 건너지 않고(H2), 층을 바꾸면 2 mm 안에 GND 비아(H3), 스텁·테스트 포인트 없이(H8). 차동 쌍은 같은 층·일정한 간격으로 함께 그리고, 길이차는 생긴 자리 가까이에서 맞추고, 비아는 P·N 같은 수로(DP2–DP5). 4층이면 GND 면 층에는 선을 두지 않는다(M3).
-   - 티어드롭은 API가 없어 EasyEDA Tools → Teardrop 메뉴로 넣는다.
-6. 실크는 배선이 끝난 뒤 정리한다. 부품 외곽선 실크·패드·비아·선·다른 글자와 겹치지 않게 두고, 읽는 방향은 0°로 통일한다(S2). 글자는 부품이 달린 면의 실크층에 둔다(S5). Designator는 오른쪽(아래)를 우선한다. 모듈에는 이름, 커넥터에는 극성·핀 이름을 적는다. 겹침 검사는 실크층만 찍은 그림으로 한다(`pcb-rules.md`의 S 규칙, `api-pitfalls.md`).
+   The plan JSON format is in the header of `pcb_plan_route.py`. If there is routing the user edited by hand, narrow the scope with `--with-existing` (include as obstacles) and `pcb_route_apply.py --nets` (limit which nets get erased).
+   - Use only 45° bends. No 90° or acute bends (W1).
+   - From **SMD pads**, exit straight at 0°/90° and then bend 45°. **Through-hole pads are an exception even when square**, so they may exit at 45° directly (W12, W20).
+   - Draw signal traces on the shortest possible path. If a route detours, write down why (W23).
+   - Bundle traces that go the same way side by side. Pass between pins only when clearance on both sides is ≥ 0.3 mm (W13).
+   - Consider corridors starting from the short inner path, and compare candidates on total length, signal via count, and opposite-side copper length (W23). For power traces too, choose the side that does not cut across the GND plane (W16).
+   - No vias inside a pad or within 0.25 mm of a pad edge.
+   - On 2-layer boards, gather signals on the side with more parts, and keep the GND plane on the side with fewer signals as unbroken as possible. Power traces also take short paths that cut the GND plane less. Routing around the edge is only for when start and end are near the edge (W16). Keep copper at least 0.3 mm from the outline.
+   - Make bypass/bulk caps pass in the order "power trace → C → power pin". This order is set by placement, so put the C between the supply side and the power pin (W24, P9).
+   - Keep one GND and do not split it. Separate analog and digital by placement (W5).
+   - GND stitching vias: beside signal vias that change layers, beside long traces, and in a grid in empty areas.
+   - After rebuilding fills, remove floating copper islands and pieces that touch at only one point (W28).
+   - Keep switching regulators' high-current loop as small as possible (W25); route USB D+/D− paired and side by side (W26).
+   - **Route high-speed and differential nets first**, over an unbroken reference plane: do not cross gaps in the plane (H2), add a GND via within 2 mm when changing layers (H3), no stubs or test points (H8). Route a differential pair together on the same layer at constant spacing, match length mismatch near where it arises, and give P and N the same number of vias (DP2–DP5). On 4 layers, put no traces on the GND plane layer (M3).
+   - Teardrops have no API, so add them with the EasyEDA Tools → Teardrop menu.
+6. Tidy the silkscreen after routing is finished. Keep it off part-outline silk, pads, vias, traces, and other text, and make the reading direction uniformly 0° (S2). Put text on the silk layer of the side the part is mounted on (S5). Prefer Designator to the right (below). Write the name on modules and polarity/pin names on connectors. Check overlaps with an image of only the silk layer (`pcb-rules.md` S rules, `api-pitfalls.md`).
    ```bash
-   python3 scripts/pcb_silk_place.py [silk.json] --dry-run  # 글자 자리 계산만 (되돌림)
-   python3 scripts/pcb_silk_place.py [silk.json]            # 자리 찾기 + 적용 (Pillow 필요)
-   python3 scripts/pcb_snap.py review/top.png 1,3,11,12     # 층별 스냅샷 (윗면)
+   python3 scripts/pcb_silk_place.py [silk.json] --dry-run  # compute text positions only (reverted)
+   python3 scripts/pcb_silk_place.py [silk.json]            # find positions + apply (needs Pillow)
+   python3 scripts/pcb_snap.py review/top.png 1,3,11,12     # per-layer snapshot (top)
    ```
-7. 배선 검사와 DRC를 돌린다. 연결·끊김 판정은 스크린샷이 아니라 이 결과로 한다.
+7. Run the routing check and DRC. Judge connections and opens from these results, not from screenshots.
    ```bash
-   python3 scripts/pcb_route_check.py   # A–K: 각도, 떠 있는 끝·비아, 나뉜 직선, 꺾임·T 분기 예각, SMD 진입·출구, 간격, 비아-패드, 외곽, 떠 있는 구리 + 반대면 구리 길이
-   python3 scripts/pcb_drc.py           # 저장 + DRC 위반 목록
-   python3 scripts/pcb_hs_check.py --profile usb2   # 고속·차동 넷이 있을 때: 쌍 길이차, 비아, 결합, 기준면, 리턴 비아, 간격, 스텁, 외곽 (A–H)
+   python3 scripts/pcb_route_check.py   # A–K: angles, floating ends/vias, split straight lines, acute bends/T-branches, SMD entry/exit, clearance, via-pad, outline, floating copper + opposite-side copper length
+   python3 scripts/pcb_drc.py           # save + list of DRC violations
+   python3 scripts/pcb_hs_check.py --profile usb2   # when there are high-speed/differential nets: pair length mismatch, vias, coupling, reference plane, return vias, spacing, stubs, outline (A–H)
    ```
-   DRC 0건을 확인한다. 예외가 남으면 원인을 적고 사용자에게 처리 방법을 묻는다.
-8. BOM을 점검한다: LCSC 번호 누락, 재고, Basic/Extended와 예상 로딩비, 한 면 조립 가능 여부.
+   Confirm 0 DRC violations. If exceptions remain, write down the cause and ask the user how to handle them.
+8. Audit the BOM: missing LCSC numbers, stock, Basic/Extended and expected loading fees, whether single-side assembly is possible.
    ```bash
    python3 scripts/bom_audit.py --pcb
    ```
-9. EasyEDA 3D 화면으로 부품 높이와 커넥터 방향, 케이블이 꽂히는 쪽을 확인하고 스크린샷을 남긴다. 그다음 제조 파일을 출력한다. **주문하거나 업로드하지 않는다.**
+9. Check part heights, connector orientation, and which side cables plug in from in the EasyEDA 3D view, and keep a screenshot. Then export the fabrication files. **Do not order or upload.**
    ```bash
-   python3 scripts/export_fab.py <이름> -o fab
+   python3 scripts/export_fab.py <name> -o fab
    ```
 
-## 4. 기록과 보고
+## 4. Records and report
 
-- 프로젝트의 `review/` 폴더에 스크린샷(`<이름>_vN.jpg`, `<이름>_pcb_vN.jpg`)을 남기고, 결정 사항과 이번에 배운 점을 lessons 문서에 표로 쌓는다.
-- 보고에 넣을 것:
-  - 보드 크기
-  - 넷별 선폭 계산표: 넷 / 예상 전류 / 여유(×1·×2) / IPC 폭 / 하한 / 적용 폭
-  - ERC·DRC·배치 검사 결과 (DRC는 위반 목록, 배선 검사는 PASS/FAIL 표)
-  - 부품 표: Designator / 부품 / LCSC 번호 / Basic·Preferred·Extended / 재고 / 단가 (모듈은 "직접 구매")
-  - 고속 신호가 있으면: 층 수와 이유, 스택업 이름과 층 용도, 고속 넷 표(넷·쌍 / 목표 임피던스 / 층 / 폭·간격 / 길이·길이차 / 비아 수), `pcb_hs_check.py` 결과와 "평가 안 됨" 항목(`high-speed-rules.md` 7절)
-  - 회로 체크리스트 D1–D15 결과: 통과 / 해당 없음 / 사용자 결정 필요 / 평가 안 됨. 확인하지 못한 것을 통과로 적지 않는다
-  - 생성한 파일
-  - 사람이 손으로 도와야 했던 것
-  - 사용자가 결정해야 할 것
-- 사용자가 새로 지적한 내용은 특정 보드 이야기가 아니라 **어느 보드에도 통하는 규칙으로 일반화해서** 이 스킬의 `references/`에 반영한다. 보드 이름·부품 번호·좌표는 규칙에 넣지 않는다.
+- Keep screenshots (`<name>_vN.jpg`, `<name>_pcb_vN.jpg`) in the project's `review/` folder, and accumulate decisions and lessons learned this time as tables in a lessons document.
+- Include in the report:
+  - Board size
+  - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width
+  - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table)
+  - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
+  - If there are high-speed signals: layer count and reason, stackup name and layer roles, high-speed net table (net·pair / target impedance / layer / width·spacing / length·mismatch / via count), `pcb_hs_check.py` results and "not evaluated" items (`high-speed-rules.md` section 7)
+  - Circuit checklist D1–D15 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
+  - Files generated
+  - What a person had to help with by hand
+  - What the user must decide
+- Generalize new feedback from the user into **a rule that works for any board**, not a story about a specific board, and add it to this skill's `references/`. Do not put board names, part numbers, or coordinates in rules.

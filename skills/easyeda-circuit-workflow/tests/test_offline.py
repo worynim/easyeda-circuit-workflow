@@ -1,6 +1,6 @@
-"""EasyEDA 없이 돌아가는 단위 테스트. 스크립트의 순수 함수만 검사한다.
+"""Unit tests that run without EasyEDA. Only the scripts' pure functions are tested.
 
-실행: python3 -m unittest discover -s tests   (스킬 폴더에서)
+Run: python3 -m unittest discover -s tests   (from the skill folder)
 """
 import os
 import sys
@@ -35,8 +35,8 @@ class SpiceValue(unittest.TestCase):
 class SnapJs(unittest.TestCase):
     def test_layers_shown_then_restored(self):
         js = pcb_snap.build_js([1, 3, 11, 12])
-        self.assertIn("setLayerVisible([1, 3, 11, 12], true)", js)  # 지정 층만 보이고 나머지는 숨김
-        self.assertIn("finally { await eda.pcb_Layer.setLayerVisible(); }", js)  # 실패해도 모든 층 복구
+        self.assertIn("setLayerVisible([1, 3, 11, 12], true)", js)  # only the given layers are shown, the rest hidden
+        self.assertIn("finally { await eda.pcb_Layer.setLayerVisible(); }", js)  # all layers restored even on failure
 
     def test_no_layers(self):
         self.assertNotIn("setLayerVisible", pcb_snap.build_js([]))
@@ -89,7 +89,7 @@ class RouteCheck(unittest.TestCase):
     def test_smd_rect_45_entry(self):
         d = {"lines": [line("1", "N", (0, 0), (100, 100))], "vias": [],
              "pads": [pad("R1", 1, "N", 0, 0), pad("J1", 1, "N", 100, 100, layer=12)]}
-        self.assertEqual(len(route.check(d)["F"]), 1)  # SMD만 걸리고 스루홀(12)은 예외
+        self.assertEqual(len(route.check(d)["F"]), 1)  # only the SMD is flagged; through-hole (12) is an exception
 
     def test_floating_copper(self):
         sq = lambda x, y: [x, y, "L", x + 100, y, x + 100, y + 100, x, y + 100]  # noqa: E731
@@ -97,13 +97,13 @@ class RouteCheck(unittest.TestCase):
              "vias": [{"id": "v1", "net": "GND", "x": 50, "y": 50, "d": 24},
                       {"id": "v2", "net": "GND", "x": 520, "y": 520, "d": 24}],
              "pours": [{"id": "p", "net": "GND", "layer": 2, "keepIslands": False}],
-             "fills": [{"pour": "p", "layer": 2, "path": sq(0, 0)},        # 패드+비아 2개: 통과
-                       {"pour": "p", "layer": 2, "path": sq(500, 500)},    # 비아 1개: 한 점
-                       {"pour": "p", "layer": 2, "path": [sq(1000, 0), sq(1040, 40)]}]}  # 구멍 있는 섬
+             "fills": [{"pour": "p", "layer": 2, "path": sq(0, 0)},        # pad + 2 vias: pass
+                       {"pour": "p", "layer": 2, "path": sq(500, 500)},    # 1 via: one point
+                       {"pour": "p", "layer": 2, "path": [sq(1000, 0), sq(1040, 40)]}]}  # island with a hole
         k = route.check(d)["K"]
         self.assertEqual(len(k), 2)
-        self.assertIn("한 점", k[0])
-        self.assertIn("섬", k[1])
+        self.assertIn("one point", k[0])
+        self.assertIn("island", k[1])
 
     def test_pour_keep_islands(self):
         d = {"lines": [], "pads": [], "vias": [],
@@ -133,7 +133,7 @@ class SyncCheck(unittest.TestCase):
 
 class TraceWidth(unittest.TestCase):
     def test_reference_widths(self):
-        # pcb-rules.md 참고값: 1 A ≈ 0.30 mm, 3 A ≈ 1.37 mm (외층 1 oz, ΔT 10 °C)
+        # pcb-rules.md reference values: 1 A ≈ 0.30 mm, 3 A ≈ 1.37 mm (outer 1 oz, ΔT 10 °C)
         self.assertAlmostEqual(trace_width.ipc2221_width_mm(1.0), 0.30, delta=0.02)
         self.assertAlmostEqual(trace_width.ipc2221_width_mm(3.0), 1.37, delta=0.05)
 
