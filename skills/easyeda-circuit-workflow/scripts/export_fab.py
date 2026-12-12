@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""현재 열린 PCB의 제조 파일(Gerber, BOM, 좌표 파일)을 브릿지로 받아 저장한다.
-주문이나 업로드는 하지 않는다.
+"""Fetch the fabrication files (Gerber, BOM, pick-and-place) of the currently open PCB through the bridge and save them.
+Does not order or upload.
 
-사용법: python3 scripts/export_fab.py <이름> [-o fab]
+Usage: python3 scripts/export_fab.py <name> [-o fab]
 """
 import argparse
 import base64
@@ -11,7 +11,7 @@ import os
 
 from eda_exec import execute
 
-EXT = {"gerber": ".zip", "bom": ".csv", "pnp": ".csv"}  # BOM/좌표 파일은 UTF-16 탭 구분
+EXT = {"gerber": ".zip", "bom": ".csv", "pnp": ".csv"}  # BOM/pick-and-place files are UTF-16 tab-separated
 
 JS = """
 const files = {
@@ -38,14 +38,14 @@ def main():
     a = ap.parse_args()
     res = execute(JS % {"name": json.dumps(a.name)}, timeout=300)
     if not res.get("success"):
-        raise SystemExit(f"내보내기 실패: {res}")
+        raise SystemExit(f"Export failed: {res}")
     os.makedirs(a.outdir, exist_ok=True)
     for kind, f in res["result"].items():
         if not f:
-            print(f"{kind}: 생성 실패")
+            print(f"{kind}: generation failed")
             continue
         name = f["name"]
-        if not name.lower().endswith(EXT[kind]):  # EasyEDA가 확장자 없이 줄 때가 있다
+        if not name.lower().endswith(EXT[kind]):  # EasyEDA sometimes returns names without an extension
             name += EXT[kind]
         path = os.path.join(a.outdir, name)
         with open(path, "wb") as fp:

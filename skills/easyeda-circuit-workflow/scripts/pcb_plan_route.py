@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
-"""계획 배선 검사 (W15): 사람이 정한 경로(꺾는 점 목록)를 EasyEDA에 그리기 전에 검사하고 route_out.json을 만든다.
+"""Planned routing check (W15): check a person-decided path (list of bend points) before drawing it in EasyEDA, and produce route_out.json.
 
-자동 라우터가 아니다. 경로는 계획 JSON에 적고, 이 스크립트는 규칙 검사·GND 스티칭 비아 계산만 한다.
-적용은 pcb_route_apply.py가 한다.
+This is not an autorouter. Paths are written in the plan JSON; this script only does rule checks and GND stitching via calculation.
+pcb_route_apply.py does the applying.
 
-사용법:
-  python3 scripts/pcb_route_check.py --save pcb_dump.json           # 1) 현재 PCB의 패드·외곽을 덤프
-  python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json   # 2) 계획 검사
-  python3 scripts/pcb_route_apply.py route_out.json                 # 3) 통과하면 적용
-  (--pads를 빼면 브리지에서 바로 읽는다. --with-existing: 이미 그려진 선·비아도 장애물로 넣는다)
+Usage:
+  python3 scripts/pcb_route_check.py --save pcb_dump.json           # 1) dump the current PCB's pads and outline
+  python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json   # 2) check the plan
+  python3 scripts/pcb_route_apply.py route_out.json                 # 3) apply if it passed
+  (without --pads it reads straight from the bridge. --with-existing: also include already-drawn traces/vias as obstacles)
 
-계획 JSON (단위 mil, y는 위쪽 +, 층 1 윗면 / 2 아랫면):
+Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom):
 {
-  "board": [x0, y0, x1, y1],                 # 생략하면 덤프의 외곽선 bbox
+  "board": [x0, y0, x1, y1],                 # if omitted, the dump's outline bbox
   "rules": {"clearance_mm": 0.2, "edge_mm": 0.3, "via_pad_mm": 0.25, "smd_exit_mm": 1.0,
             "via_d_mm": 0.6, "via_hole_mm": 0.3, "pad_entry_mm": 1.5},
-  "keepouts": [{"name": "모듈 몸체", "layers": [1], "box": [x0, y0, x1, y1], "vias": true}],
+  "keepouts": [{"name": "module body", "layers": [1], "box": [x0, y0, x1, y1], "vias": true}],
   "routes": [{"net": "VSYS", "layer": 2, "width_mm": 0.6, "points": [[x, y], [x, y], ...]}],
   "vias": [{"net": "3V3", "x": 440, "y": 1290}, {"net": "VSYS", "x": 0, "y": 0, "d_mm": 1.0, "hole_mm": 0.5}],
-  "stitch": {"net": "GND", "near_vias": true, "along_mm": 4, "grid_mm": 4}   # 생략하면 스티칭 없음
+  "stitch": {"net": "GND", "near_vias": true, "along_mm": 4, "grid_mm": 4}   # if omitted, no stitching
 }
-- 경로의 첫 점·끝 점은 패드 중심이나 비아 위에 둔다. 층을 바꾸는 곳에는 vias에 비아를 적는다.
-- keepouts: 몸체를 보드에 얹는 부품 아래 같은 면(W14), 안테나 앞 등. 패드 중심에서 pad_entry_mm 안의 패드 진입 구간은 허용.
-  "vias": true면 그 구역에는 비아도 두지 않는다(W22).
-- 선폭은 trace_width.py로 정한 값을 쓴다.
+- Put the first and last point of a path on a pad center or a via. Where the layer changes, list a via in vias.
+- keepouts: same side under parts whose body sits on the board (W14), in front of antennas, etc. The pad entry section within pad_entry_mm of a pad center is allowed.
+  With "vias": true, no vias either in that zone (W22).
+- Use trace widths decided with trace_width.py.
 
-검사: pcb_route_check.py의 A–J 전부(각도·떠 있는 끝·꺾임·SMD 진입·출구·간격·비아-패드·외곽) + 금지 구역(K).
-종료 코드: 문제가 없으면 0, 있으면 1. 결과 파일의 fails가 비어 있어야 pcb_route_apply.py가 적용한다.
+Checks: all of pcb_route_check.py A–J (angle, floating ends, bends, SMD entry/exit, clearance, via-pad, outline) + keepouts (K).
+Exit code: 0 if no problems, 1 otherwise. pcb_route_apply.py applies only if fails in the result file is empty.
 """
 import argparse
 import json
@@ -42,7 +42,7 @@ RULES = dict(rc.DEFAULTS, via_d_mm=0.6, via_hole_mm=0.3, pad_entry_mm=1.5)
 
 
 def build(plan, dump, with_existing=False):
-    """계획 → route_check 덤프 형식 (lines, vias, pads, board)."""
+    """Plan → route_check dump format (lines, vias, pads, board)."""
     r = dict(RULES, **plan.get("rules", {}))
     vd, vh = r["via_d_mm"] * MM, r["via_hole_mm"] * MM
     lines, vias = [], []
@@ -83,18 +83,18 @@ def keepout_issues(d, plan, r):
                 y = l["a"][1] + (l["b"][1] - l["a"][1]) * i / n
                 if x0 - hw <= x <= x1 + hw and y0 - hw <= y <= y1 + hw and \
                         min((dist((x, y), (p.x, p.y)) for p in pads), default=1e9) > entry:
-                    out.append(f"{l['net']} L{l['layer']} ({x:.0f},{y:.0f}) 금지 구역 '{name}'")
+                    out.append(f"{l['net']} L{l['layer']} ({x:.0f},{y:.0f}) in keepout '{name}'")
                     break
         if k.get("vias"):
             for v in d["vias"]:
                 rr = (v.get("d") or 24) / 2
                 if not v.get("existing") and x0 - rr <= v["x"] <= x1 + rr and y0 - rr <= v["y"] <= y1 + rr:
-                    out.append(f"비아 {v['net']} ({v['x']:.0f},{v['y']:.0f}) 금지 구역 '{name}'")
+                    out.append(f"via {v['net']} ({v['x']:.0f},{v['y']:.0f}) in keepout '{name}'")
     return out
 
 
 def add_stitching(d, plan, r):
-    """GND 스티칭 비아 (W18): ① 층을 바꾸는 신호·전원 비아 옆 ② 긴 선을 따라 ③ 빈 곳 격자. 추가한 비아 목록을 돌려준다."""
+    """GND stitching vias (W18): ① beside signal/power vias that change layers ② along long traces ③ grid in empty areas. Returns the list of vias added."""
     st = plan.get("stitch")
     if not st:
         return []
@@ -128,7 +128,7 @@ def add_stitching(d, plan, r):
     def put(x, y):
         added.append({"id": f"st{len(added):03d}", "net": net, "x": round(x, 1), "y": round(y, 1), "d": vd, "h": vh})
 
-    if st.get("near_vias", True):  # ① 2 mm 안
+    if st.get("near_vias", True):  # ① within 2 mm
         for v in [v for v in d["vias"] if v["net"] != net]:
             done = False
             for rr in (1.1, 1.4, 1.65, 2.0):
@@ -142,7 +142,7 @@ def add_stitching(d, plan, r):
                 if done:
                     break
     step = st.get("along_mm", 4) * MM
-    if step:  # ② 긴 선을 따라
+    if step:  # ② along long traces
         for l in d["lines"]:
             if l["net"] == net:
                 continue
@@ -159,7 +159,7 @@ def add_stitching(d, plan, r):
                         put(x, y)
                         break
     grid = st.get("grid_mm", 4) * MM
-    if grid and board:  # ③ 빈 곳 격자
+    if grid and board:  # ③ grid in empty areas
         y = board[1] + grid / 2
         while y < board[3]:
             x = board[0] + grid / 2
@@ -190,9 +190,9 @@ def plan_route(plan, dump, with_existing=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("plan")
-    ap.add_argument("--pads", help="pcb_route_check.py --save 로 만든 덤프 (없으면 브리지에서 읽음)")
+    ap.add_argument("--pads", help="dump made with pcb_route_check.py --save (read from the bridge if omitted)")
     ap.add_argument("-o", "--output", default="route_out.json")
-    ap.add_argument("--with-existing", action="store_true", help="이미 그려진 선·비아도 장애물로 넣는다")
+    ap.add_argument("--with-existing", action="store_true", help="also include already-drawn traces/vias as obstacles")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
     if a.pads:
@@ -202,14 +202,14 @@ def main():
         from eda_exec import execute
         res = execute(rc.DUMP_JS)
         if not res.get("success"):
-            sys.exit(f"조회 실패: {str(res)[:500]}")
+            sys.exit(f"Query failed: {str(res)[:500]}")
         dump = res["result"]
     out = plan_route(plan, dump, a.with_existing)
     json.dump(out, open(a.output, "w"), ensure_ascii=False, indent=1)
-    print("\n".join(out["fails"]) if out["fails"] else "검사 통과")
+    print("\n".join(out["fails"]) if out["fails"] else "Check passed")
     lay = out["layers"]
-    print(f"선 {len(out['tracks'])}개, 비아 {len(out['vias'])}개 (GND 스티칭 {out['stitch_count']}), "
-          f"GND 면 쪽 구리 {lay['opposite_side_copper_mm']} mm → {a.output}")
+    print(f"{len(out['tracks'])} traces, {len(out['vias'])} vias (GND stitching {out['stitch_count']}), "
+          f"copper on GND-plane side {lay['opposite_side_copper_mm']} mm → {a.output}")
     raise SystemExit(1 if out["fails"] else 0)
 
 

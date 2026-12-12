@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""현재 열린 PCB 화면을 보드 외곽에 맞춰 PNG로 저장한다.
+"""Save the currently open PCB view, fitted to the board outline, as a PNG.
 
-사용법: python3 scripts/pcb_snap.py review/out.png [층번호,...]
-  층을 주면 그 층들만 보이게 찍고, 찍은 뒤(실패해도) 모든 층을 다시 보이게 한다.
-  예) 윗면 1,3,11,12 / 아랫면 2,4,11,12
+Usage: python3 scripts/pcb_snap.py review/out.png [layer,...]
+  With layers given, only those layers are shown in the capture, and afterwards (even on failure) all layers are shown again.
+  E.g. top 1,3,11,12 / bottom 2,4,11,12
 
-API 메모: pcb_Layer.setLayerVisible(layer|layer[], setOtherLayerInvisible)
-  두 번째 인자가 true면 지정하지 않은 층을 숨긴다. layer를 생략하면 모든 층이 대상이다.
+API note: pcb_Layer.setLayerVisible(layer|layer[], setOtherLayerInvisible)
+  If the second argument is true, layers not listed are hidden. Omitting layer targets all layers.
 """
 import base64
 import json

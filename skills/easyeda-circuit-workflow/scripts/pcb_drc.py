@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""현재 PCB를 저장하고 DRC를 실행해 오류를 한 줄씩 출력한다. 위치 단위는 mil.
+"""Save the current PCB, run DRC, and print errors one per line. Position unit is mil.
 
-사용법:
-  python3 scripts/pcb_drc.py          # 위반을 한 줄씩. 위반이 있으면 종료 코드 1
-  python3 scripts/pcb_drc.py --json   # 위반 목록을 JSON으로
+Usage:
+  python3 scripts/pcb_drc.py          # one violation per line. Exit code 1 if there are violations
+  python3 scripts/pcb_drc.py --json   # violation list as JSON
 """
 import argparse
 import json

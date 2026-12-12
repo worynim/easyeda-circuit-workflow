@@ -3,7 +3,7 @@
 [Claude Code](https://claude.com/claude-code)가 **EasyEDA Pro**에서 회로도를 그리고, 검증하고, PCB 아트웍까지 하도록 돕는 스킬입니다.
 어떤 보드를 만들든 쓸 수 있는 작업 순서와 기본 규칙·업계 관례를 담았습니다. 규칙은 AI 설계를 사람이 리뷰하며 반복해서 나온 지적과 반도체 회사·PCB 업체 가이드에서 왔고, 특정 보드에 묶이지 않게 일반화했습니다. 목표는 "연결만 맞는 설계"가 아니라 **사람이 읽기 쉽고 수치에 근거가 있는 설계**입니다.
 
-> 스킬 문서는 한국어로 쓰여 있습니다. (Skill documents are written in Korean.)
+> 스킬 문서(SKILL.md, references/, 스크립트 주석·메시지)는 영어로 쓰여 있습니다. 한국어 요청("회로 그려줘", "아트웍 해줘", "선폭 얼마로")으로도 스킬이 쓰이고, 보고는 한국어로 합니다. (Skill documents are written in English; Korean requests still trigger the skill.)
 
 ## 무엇이 들어 있나
 

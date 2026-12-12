@@ -1,82 +1,82 @@
-# 회로도 배치 규칙
+# Schematic layout rules
 
-어떤 회로에도 쓰는 배치 규칙이다. 회로도 리뷰에서 반복해서 나온 지적과 레퍼런스 회로도 관례(Raspberry Pi Pico 2 W, Altium·TU Delft·MIT 가이드)에서 왔다.
-**사람이 한눈에 읽기 쉬운 배치가 최우선**이다. "(지침)"이 붙은 항목은 기본값일 뿐이고, 상황에 맞게 판단해서 어겨도 된다. 사소한 것까지 모두 규칙으로 만들지 않는다. 규칙이 아닌 것은 "메모"에 둔다.
+Layout rules for any circuit. They come from feedback repeated in schematic reviews and from reference schematic conventions (Raspberry Pi Pico 2 W, Altium, TU Delft, and MIT guides).
+**A layout a person can read at a glance comes first.** Items marked "(guideline)" are only defaults; judge the situation and break them when it makes sense. Do not turn every small thing into a rule. What is not a rule goes under "Notes".
 
-좌표 단위(EasyEDA Pro): 회로도 1 단위 = 10 mil, y는 위쪽이 +. A4 시트 bbox는 0–1170 × 0–825, 타이틀 블록은 대략 x 458–1160, y 15–191. 다른 시트 크기면 `getPrimitivesBBox`로 프레임과 타이틀 블록을 먼저 잰다.
+Coordinate units (EasyEDA Pro): 1 schematic unit = 10 mil, y is + upward. The A4 sheet bbox is 0–1170 × 0–825, and the title block is roughly x 458–1160, y 15–191. For other sheet sizes, measure the frame and title block first with `getPrimitivesBBox`.
 
-## 자주 하는 실수
+## Common mistakes
 
-| 실수 | 원인 | 규칙 |
+| Mistake | Cause | Rule |
 |---|---|---|
-| 부품이 멀리 떨어져 있어 회로가 넓게 퍼진다(사람이 그린 것보다 면적 수 배, 와이어 길이 수 배) | 블록 사이·부품 사이를 넉넉히 띄움 | L2, L7 |
-| 회로가 타이틀 블록·프레임과 겹친다 | 시트 좌표를 확인하지 않고 배치 | L6 |
-| GND 와이어가 회로를 빙 돌아간다 | 전원 분기를 와이어로 이음 | L9: 플래그로 대신 |
-| 직렬 소자를 무조건 세로로 쌓는다 | "직렬 = 세로"로 일반화 | L2: 방향은 읽기 쉬운 쪽 |
-| 저항이 가로라서 선이 두 번 꺾인다 | 연결 방향을 고려하지 않고 회전 | L4 (꺾임 ≤ 1) |
-| 한 체인 안에서 R은 가로, LED는 세로 | 방향이 섞임 | L2: 체인 안 방향 통일 |
-| 이웃한 GND 플래그 높이가 한 칸 다르다 | 블록별로 따로 배치 | L5 |
-| 넷 이름 라벨이 부품 몸체 위에 겹쳐 생긴다 | 와이어에 net 이름을 주면 라벨이 자동 배치됨 | 이름 붙인 뒤 라벨을 옮긴다(L10) |
-| Designator/Value가 부품과 떨어져 있고 위치가 제각각 | 기본 위치 그대로 둠 | L10 |
-| 핀 번호를 기억으로 써서 틀린다 | 데이터시트 확인을 건너뜀 | L14 |
-| 회로도의 의도(어떤 C가 어느 핀 옆, 어느 선이 큰 전류)가 PCB 단계에서 사라진다 | 회로도와 PCB를 따로 작업 | L16 |
-| 차동 쌍 넷 이름이 제각각이라 PCB에서 쌍으로 묶이지 않는다 | 이름 규칙 없음 | L17 |
+| Parts sit far apart and the circuit spreads wide (several times the area and wire length of a human drawing) | Generous gaps between blocks and between parts | L2, L7 |
+| The circuit overlaps the title block or frame | Placed without checking sheet coordinates | L6 |
+| A GND wire loops around the circuit | Power branches joined with wires | L9: use flags instead |
+| Series parts always stacked vertically | Generalizing "series = vertical" | L2: direction is whichever reads best |
+| A horizontal resistor makes the wire bend twice | Rotated without considering the connection direction | L4 (bends ≤ 1) |
+| In one chain, R is horizontal and the LED vertical | Mixed directions | L2: one direction within a chain |
+| Neighboring GND flags differ in height by one step | Each block placed separately | L5 |
+| A net name label lands on top of a part body | Giving a wire a net name auto-places the label | Move the label after naming (L10) |
+| Designator/Value far from the part and in random positions | Left at default positions | L10 |
+| Pin numbers written from memory are wrong | Skipped checking the datasheet | L14 |
+| The schematic's intent (which C goes next to which pin, which trace carries high current) is lost at the PCB stage | Schematic and PCB worked on separately | L16 |
+| Differential pair net names are inconsistent, so the PCB does not group them as a pair | No naming rule | L17 |
 
-## 규칙
+## Rules
 
-| # | 규칙 | 기준값 | 자동 검사 |
+| # | Rule | Threshold | Auto check |
 |---|---|---|---|
-| L1 | (지침) 흐름은 대체로 위→아래, 왼→오른쪽. 전원은 위, GND는 아래. 이해하기 쉬운 쪽이 우선 | 경고만 | – |
-| L2 | (지침) 직렬 소자는 가깝게 붙이고, 방향(가로/세로)은 읽기 쉬운 쪽으로. 예: 전원→부하 체인은 세로, 입력→출력 신호 경로는 가로. **한 체인 안의 직렬 소자는 방향을 통일한다** | 핀-핀 와이어 ≤ 10 (권장 5) | – |
-| L3 | 커넥터·전원 입력은 별도 블록. 블록 사이는 넷 플래그나 넷 라벨로 연결하고, 긴 와이어를 쓰지 않는다 | 블록 사이 와이어 0 | – |
-| L4 | 와이어 그룹당 꺾임 ≤ 1, 세그먼트 길이 ≤ 100 | | O |
-| L5 | 가까운 같은 넷 전원/GND 플래그는 높이를 맞춘다 | 가로 150 이내에서 높이 차 1–30이면 위반 | O |
-| L6 | 회로 bbox는 프레임 안쪽 여백 ≥ 50, 타이틀 블록과 간격 ≥ 30 | | O |
-| L7 | 밀도: 부품 bbox 면적 / 부품 수 ≤ 6000 (플래그 제외). 사람이 깔끔하게 그린 작은 회로가 약 5000 | | O |
-| L8 | 좌표는 5 단위 그리드 위에 | | O |
-| L9 | 정션(T 분기)은 꼭 필요할 때만. 전원 분기는 플래그로 대신한다. 4방향 정션은 금지(R8) | | O (R8) |
-| L10 | Designator/Value는 **모든 부품에서 같은 위치**, 부품 **오른쪽 또는 오른쪽 아래**(기본값), 1그리드 이내. 다른 기호·와이어와 겹치지 않게 | 부품 bbox와 거리 ≤ 10 | O (위치만, 겹침은 눈으로) |
-| L11 | 그린 직후 스크린샷을 확대해서 눈으로 확인 | | – |
-| R3 | 전원 플래그는 핀 위에서 위를 향하고(rot 0), GND는 핀 아래에서 아래를 향한다 | | O |
-| R9 | 중요한 넷에는 짧은 대문자 이름을 붙인다(3V3, LED_A). 이름이 없으면 PCB에 `$1N29` 같은 자동 이름이 나온다 | 주요 넷의 자동 이름 0 | – |
-| R10 | 전원 넷·플래그 이름에는 **전압을 쓴다**: `3V3`, `5V`, `VBAT`(`+3V3`보다 `3V3`처럼 짧게, 한 프로젝트 안에서 한 가지로). `VCC`, `VDD`만 쓰지 않는다. 전압이 정해지지 않은 회로일 때만 역할 이름을 쓰고 범위를 주석으로 단다 | | – |
-| L12 | **와이어가 부품 심볼 위를 지나가지 않는다.** 와이어는 가로·세로만 | 와이어 세그먼트와 부품 bbox 교차 0 | O |
-| L13 | 의도적으로 비운 핀에는 **No-Connect(X) 표시**. ERC 경고 중 의도한 것과 실수를 나눌 수 있다 | | – |
-| L14 | **핀 번호·이름은 기억으로 쓰지 않는다.** 라이브러리 심볼이나 데이터시트(모듈은 핀 배치표)에서 확인한다. 라이브러리에 없는 부품이면 멈추고 사용자에게 묻는다 | | – |
-| L15 | 와이어 정리: 일직선으로 이어진 세그먼트는 하나로 합치고, 끝이 떠 있는 짧은 선은 지운다 | 같은 직선 위 이어진 세그먼트 0, 끝이 아무 데도 안 닿는 와이어 0 | O |
-| L16 | **배치 메모를 회로도에 단다**: 아트웍에서 지켜야 할 의도를 짧게 적는다. 예: "이 C는 U? 전원 핀 바로 옆", "이 노드는 작게", "이 블록은 노이즈원과 떨어뜨림", "이 선 최대 1 A". PCB 단계에서 이 메모를 배치·선폭 체크리스트로 그대로 쓴다 | 전류·근접이 중요한 넷마다 메모 1개 | – |
-| L17 | **차동 쌍은 이름으로 짝을 맞춘다**: `<이름>_P` / `<이름>_N`(USB는 `USB_DP`/`USB_DN` 또는 `D+`/`D−`). 고속 넷(`high-speed-rules.md` H1)에는 배치 메모(L16)로 목표 임피던스와 길이차 한도를 단다("90 Ω 차동, 길이차 ≤ 1.27 mm"). PCB에서 차동 쌍으로 등록하고 `pcb_hs_check.py --auto-pairs`가 이 이름으로 쌍을 찾는다 | 쌍마다 이름 짝 1개 | – |
+| L1 | (guideline) Flow is usually top→bottom, left→right. Power at top, GND at bottom. Whatever is easier to understand wins | warning only | – |
+| L2 | (guideline) Keep series parts close, and choose the direction (horizontal/vertical) that reads best. E.g. a power→load chain vertical, an input→output signal path horizontal. **Series parts within one chain share one direction** | pin-to-pin wire ≤ 10 (5 recommended) | – |
+| L3 | Connectors and power input are separate blocks. Connect blocks with net flags or net labels, not long wires | 0 wires between blocks | – |
+| L4 | Bends per wire group ≤ 1, segment length ≤ 100 | | O |
+| L5 | Align the heights of nearby same-net power/GND flags | violation if height differs by 1–30 within 150 horizontally | O |
+| L6 | Circuit bbox has inner margin ≥ 50 from the frame and gap ≥ 30 from the title block | | O |
+| L7 | Density: part bbox area / part count ≤ 6000 (flags excluded). A small circuit a person drew neatly is about 5000 | | O |
+| L8 | Coordinates on a 5-unit grid | | O |
+| L9 | Junctions (T-branches) only when truly needed. Use flags for power branches. 4-way junctions are forbidden (R8) | | O (R8) |
+| L10 | Designator/Value **in the same position on every part**, **to the right or below-right** of the part (default), within 1 grid. Not overlapping other symbols or wires | distance from part bbox ≤ 10 | O (position only; check overlap by eye) |
+| L11 | Right after drawing, zoom into a screenshot and check by eye | | – |
+| R3 | Power flags sit above the pin pointing up (rot 0); GND sits below the pin pointing down | | O |
+| R9 | Give important nets short uppercase names (3V3, LED_A). Without a name, the PCB shows auto names like `$1N29` | 0 auto names on main nets | – |
+| R10 | Power net and flag names **include the voltage**: `3V3`, `5V`, `VBAT` (short like `3V3` rather than `+3V3`, one style per project). Do not use just `VCC` or `VDD`. Use a role name only when the circuit's voltage is not fixed, and add the range as a comment | | – |
+| L12 | **Wires do not pass over part symbols.** Wires only horizontal and vertical | 0 intersections of wire segments with part bboxes | O |
+| L13 | Mark intentionally unused pins with **No-Connect (X)**. This separates intended ERC warnings from mistakes | | – |
+| L14 | **Do not write pin numbers or names from memory.** Check them against the library symbol or datasheet (for modules, the pinout table). If the part is not in the library, stop and ask the user | | – |
+| L15 | Wire cleanup: merge segments joined in a straight line into one, and delete short wires with floating ends | 0 joined segments on the same straight line, 0 wires whose end touches nothing | O |
+| L16 | **Put placement notes on the schematic**: briefly write the intent the artwork must respect. E.g. "this C right next to U? power pin", "keep this node small", "keep this block away from the noise source", "this trace max 1 A". At the PCB stage, use these notes directly as the placement and trace-width checklist | 1 note per net where current or proximity matters | – |
+| L17 | **Pair differential nets by name**: `<name>_P` / `<name>_N` (for USB, `USB_DP`/`USB_DN` or `D+`/`D−`). On high-speed nets (`high-speed-rules.md` H1), add the target impedance and length-mismatch limit as a placement note (L16) ("90 Ω differential, mismatch ≤ 1.27 mm"). Register them as differential pairs in the PCB; `pcb_hs_check.py --auto-pairs` finds pairs by these names | 1 name pair per pair | – |
 
-## 레퍼런스 관례
+## Reference conventions
 
-- 기능 블록 단위로 묶는다: IC + 디커플링 C + 크리스털 + 풀업. 블록 밖으로는 신호만 나간다.
-- 디커플링 C는 담당 IC 전원 핀 바로 옆에, 레일과 GND 사이에 세로로 둔다.
-- op-amp와 트랜지스터는 관례 방향을 지킨다(입력 왼쪽, 출력 오른쪽). R/C/L/LED는 자유롭게 돌려도 된다.
-- 큰 IC는 기능별 유닛(U4A/U4B…)으로 나눈다.
-- 중요한 설계 선택에는 짧은 주석을 단다: LED 전류, 분압비, 풀업 값, 역전압 보호 선택 이유(`design-checklist.md` D7, D8).
-- 타이틀 블록을 채운다(보드 이름, 버전, 날짜).
-- 커넥터는 핀 번호와 신호 이름이 함께 보이게 그리고, 핀 순서는 실제 커넥터와 같게 한다. 케이블 반대쪽 보드와 맞물리는지 확인할 수 있다.
-- 회로가 한 장에 넘치면 기능별로 시트를 나누고(전원 / MCU / 입출력), 시트 사이는 같은 넷 이름으로 잇는다.
-- 장착 구멍, 테스트 포인트, 피두셜도 회로도에 심볼로 넣어 두면 PCB로 함께 넘어간다.
+- Group by functional block: IC + decoupling C + crystal + pull-ups. Only signals leave the block.
+- Put decoupling caps right next to the power pin of the IC they serve, vertical between the rail and GND.
+- Keep conventional orientation for op-amps and transistors (input left, output right). R/C/L/LED may be rotated freely.
+- Split large ICs into functional units (U4A/U4B…).
+- Add short comments to important design choices: LED current, divider ratio, pull-up value, why a reverse-voltage protection was chosen (`design-checklist.md` D7, D8).
+- Fill in the title block (board name, version, date).
+- Draw connectors with both pin numbers and signal names visible, in the same pin order as the real connector. That lets you check it mates with the board on the other end of the cable.
+- If the circuit overflows one sheet, split sheets by function (power / MCU / I/O) and connect sheets with the same net names.
+- Put mounting holes, test points, and fiducials in the schematic as symbols too, so they carry over to the PCB.
 
-## 메모 (규칙까지는 아닌 것)
+## Notes (not quite rules)
 
-- 배치 메모(L16)의 근거: ADI *Passing EMI Compliance Testing the First Time, Part 3* — 가까이 둘 회로와 작게 둘 노드를 회로도에 표시한다.
+- Basis for placement notes (L16): ADI *Passing EMI Compliance Testing the First Time, Part 3* — mark on the schematic the circuits to keep close and the nodes to keep small.
 
-- Designator는 종류 문자 + 번호(R, C, U, J, D, Q, SW, M). 지운 번호를 재사용하지 않는다. EasyEDA 자동 번호를 쓰면 대개 지켜진다.
-- 값 표기는 한 가지로(4.7k 또는 4K7). 극성 C에는 + 표시. 색으로만 정보를 전달하지 않는다.
-- IC·모듈 핀은 기능 이름이 보이게. 심볼에 번호만 있으면 넷 라벨로 보완한다.
-- 회로도 검사는 보는 대상에 따라 나눈다. **모양**(글자 겹침, 정돈, 방향)은 확대 스크린샷으로, **사실**(연결, 넷 수, 꺾임 수)은 `sch_layout_check.py`와 넷리스트로 본다. "겹침 없음"이라고 쓰기 전에 글자를 하나씩 읽어 본다.
+- Designator is a type letter + number (R, C, U, J, D, Q, SW, M). Do not reuse deleted numbers. EasyEDA's auto numbering usually keeps this.
+- Use one value notation (4.7k or 4K7). Mark + on polarized caps. Do not convey information by color alone.
+- Show function names on IC and module pins. If the symbol only has numbers, supplement with net labels.
+- Split schematic checks by what is being looked at. Check **appearance** (text overlap, tidiness, orientation) with zoomed screenshots, and **facts** (connections, net count, bend count) with `sch_layout_check.py` and the netlist. Before writing "no overlaps", read every piece of text one by one.
 
-## 그리는 순서
+## Drawing order
 
-1. 회로를 기능 블록으로 나눈다.
-2. 블록마다 흐름이 자연스럽게 읽히도록 배치한다. 부품 간격은 5–10.
-3. 블록은 왼→오른쪽으로 놓고, 블록 사이 간격은 50–100. 연결은 플래그나 라벨로 한다.
-4. 가까운 전원/GND 플래그 높이를 맞춘다.
-5. 전체 bbox를 타이틀 블록 위/왼쪽 빈 영역으로 옮긴다.
-6. 주요 넷에 이름을 붙이고, 자동 배치된 라벨 위치를 고친다.
-7. Designator/Value를 오른쪽(아래)으로 통일한다.
-8. ERC → `sch_layout_check.py` → 스크린샷 확대 확인.
-9. `design-checklist.md`를 돈다(D1–D15 + 의미 검토).
-10. 배치 메모(L16)를 빠짐없이 달았는지 본다.
+1. Split the circuit into functional blocks.
+2. Place each block so its flow reads naturally. Part spacing 5–10.
+3. Lay blocks out left→right, 50–100 apart. Connect with flags or labels.
+4. Align the heights of nearby power/GND flags.
+5. Move the whole bbox into the empty area above/left of the title block.
+6. Name the main nets and fix the positions of auto-placed labels.
+7. Make Designator/Value uniformly right (below).
+8. ERC → `sch_layout_check.py` → zoomed screenshot check.
+9. Go through `design-checklist.md` (D1–D15 + meaning review).
+10. Check that every placement note (L16) is in place.

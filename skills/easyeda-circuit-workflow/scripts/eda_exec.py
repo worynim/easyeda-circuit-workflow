@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""EasyEDA 브릿지(/execute)에 JS 코드를 보내고 결과 JSON을 출력한다.
+"""Send JS code to the EasyEDA bridge (/execute) and print the result JSON.
 
-사용법:
+Usage:
   python3 scripts/eda_exec.py 'return await eda.dmt_Project.getCurrentProjectInfo();'
   python3 scripts/eda_exec.py -f snippet.js
-  python3 scripts/eda_exec.py --docs      # 회로도 시트·PCB 목록 (--page, --pcb 옵션에 쓸 번호와 이름)
+  python3 scripts/eda_exec.py --docs      # list schematic sheets and PCBs (numbers and names for --page, --pcb)
 
-여러 시트·여러 PCB: 회로도 스크립트는 --page(1부터 세는 번호 또는 시트 이름), PCB를 고르는 스크립트는
---pcb(번호 또는 이름)를 받는다. 주지 않으면 첫 번째다.
+Multiple sheets / multiple PCBs: schematic scripts take --page (1-based number or sheet name), and scripts that
+pick a PCB take --pcb (number or name). If omitted, the first one is used.
 """
 import json
 import sys
@@ -17,7 +17,7 @@ PORTS = range(49620, 49630)
 
 
 def _pick(var, items_js, sel, what):
-    """items_js 배열에서 sel(None=첫째, 정수=1부터 번호, 문자열=이름)로 하나를 골라 var에 담는 JS."""
+    """JS that picks one item from the items_js array by sel (None=first, int=1-based number, str=name) into var."""
     if sel is None or str(sel) == "":
         cond = "0"
     elif str(sel).isdigit():
@@ -25,23 +25,23 @@ def _pick(var, items_js, sel, what):
     else:
         cond = f"__l.findIndex(p => p.name === {json.dumps(str(sel))})"
     return (f"const {var} = await (async () => {{ const __l = {items_js}; const __i = {cond};"
-            f" if (__i < 0 || __i >= __l.length) throw new Error({json.dumps(what + ' 없음: ' + str(sel), ensure_ascii=False)}"
-            f" + ' (있는 것: ' + __l.map(p => p.name).join(', ') + ')'); return __l[__i]; }})();")
+            f" if (__i < 0 || __i >= __l.length) throw new Error({json.dumps(what + ' not found: ' + str(sel), ensure_ascii=False)}"
+            f" + ' (available: ' + __l.map(p => p.name).join(', ') + ')'); return __l[__i]; }})();")
 
 
 def open_sch_js(page=None):
-    """회로도 시트를 열고 __pg에 그 시트 정보를 담는 JS. 회로도 API는 시트가 활성이어야 동작한다."""
-    return (_pick("__pg", "await eda.dmt_Schematic.getAllSchematicPagesInfo()", page, "회로도 시트")
+    """JS that opens a schematic sheet and stores its info in __pg. The schematic API works only with an active sheet."""
+    return (_pick("__pg", "await eda.dmt_Schematic.getAllSchematicPagesInfo()", page, "Schematic sheet")
             + "await eda.dmt_EditorControl.openDocument(__pg.uuid);")
 
 
 def open_pcb_js(pcb=None):
-    """PCB를 열고 __pcb에 그 PCB 정보를 담는 JS."""
+    """JS that opens a PCB and stores its info in __pcb."""
     return (_pick("__pcb", "await eda.dmt_Pcb.getAllPcbsInfo()", pcb, "PCB")
             + "await eda.dmt_EditorControl.openDocument(__pcb.uuid);")
 
 
-# 회로도 API는 회로도 페이지가 활성 상태여야 동작한다 (PCB가 열려 있으면 실패하거나 빈 값)
+# The schematic API works only when a schematic page is active (with a PCB open it fails or returns empty values)
 OPEN_SCH = open_sch_js()
 DOCS_JS = """return { pages: (await eda.dmt_Schematic.getAllSchematicPagesInfo()).map((p, i) => ({ n: i + 1, name: p.name,
   schematic: p.parentSchematicUuid, showTitleBlock: p.showTitleBlock })),
@@ -56,7 +56,7 @@ def find_bridge():
                     return port
         except OSError:
             continue
-    sys.exit("브릿지 서버를 찾지 못했습니다 (49620-49629).")
+    sys.exit("Bridge server not found (49620-49629).")
 
 
 def execute(code, port=None, timeout=120):
@@ -69,7 +69,7 @@ def execute(code, port=None, timeout=120):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
-    except urllib.error.HTTPError as e:  # EDA 쪽 실행 오류도 JSON 본문으로 돌려준다
+    except urllib.error.HTTPError as e:  # execution errors on the EDA side also come back as a JSON body
         return json.loads(e.read() or b"{}") | {"http_status": e.code}
 
 

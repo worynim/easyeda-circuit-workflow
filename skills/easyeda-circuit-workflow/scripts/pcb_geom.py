@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""PCB 검사 스크립트가 함께 쓰는 도형 계산 (EasyEDA 없이 동작).
+"""Geometry shared by the PCB check scripts (works without EasyEDA).
 
-단위 mil, y는 위쪽 +. 층: 1 Top, 2 Bottom, 12 Multi(스루홀).
-패드 모양은 getState_Pad() 값: ["RECT", w, h, 모서리], ["ELLIPSE", w, h], ["OVAL", w, h], ["POLYGON", ...].
-패드 회전(rot, 도)은 패드의 실제 회전(부품 회전 포함)이다.
+Units mil, y is + upward. Layers: 1 Top, 2 Bottom, 12 Multi (through-hole).
+Pad shape is the getState_Pad() value: ["RECT", w, h, corner], ["ELLIPSE", w, h], ["OVAL", w, h], ["POLYGON", ...].
+Pad rotation (rot, degrees) is the pad's actual rotation (including part rotation).
 """
 import math
 
@@ -26,7 +26,7 @@ def _cross(o, a, b):
 
 
 def seg_seg_dist(a, b, c, d):
-    """선분 ab와 cd 사이 최소 거리 (교차하면 0)."""
+    """Minimum distance between segments ab and cd (0 if they intersect)."""
     d1, d2, d3, d4 = _cross(c, d, a), _cross(c, d, b), _cross(a, b, c), _cross(a, b, d)
     if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)) and d1 and d2 and d3 and d4:
         return 0.0
@@ -34,7 +34,7 @@ def seg_seg_dist(a, b, c, d):
 
 
 class Pad:
-    """패드 하나의 모양. 원·회전한 사각형·타원(긴 쪽 축의 둥근 막대로 근사)."""
+    """Shape of one pad. Circle, rotated rectangle, ellipse (approximated as a rounded bar along the long axis)."""
 
     def __init__(self, x, y, shape, rot=0.0, layer=1, net="", des="", num=""):
         self.x, self.y, self.layer, self.net, self.des, self.num = x, y, layer, net or "", des, num
@@ -51,14 +51,14 @@ class Pad:
             self.kind = "oval"
         elif kind in ("ELLIPSE", "OVAL", "CIRCLE", "ROUND"):
             self.kind = "circle"
-        else:  # 다각형 등: 외접원으로 보수적으로
+        else:  # polygons etc.: conservatively as the circumscribed circle
             self.kind = "circle"
             self.w = self.h = max(nums) if nums else 20.0
         self.smd = layer in (1, 2)
 
     @classmethod
     def from_dump(cls, p):
-        """pcb_route_check.py 덤프의 패드 dict → Pad."""
+        """Pad dict from a pcb_route_check.py dump → Pad."""
         return cls(p["x"], p["y"], p.get("pad"), p.get("rot", 0), p.get("layer", 1), p.get("net", ""),
                    p.get("des", ""), p.get("n", ""))
 
@@ -66,13 +66,13 @@ class Pad:
         return self.layer == layer or self.layer == 12
 
     def local(self, pt):
-        """점을 패드 좌표계(패드 중심 원점, 패드 회전을 되돌린 축)로."""
+        """Point into the pad frame (origin at pad center, axes with the pad rotation undone)."""
         dx, dy = pt[0] - self.x, pt[1] - self.y
         c, s = math.cos(math.radians(-self.rot)), math.sin(math.radians(-self.rot))
         return dx * c - dy * s, dx * s + dy * c
 
     def edge_dist(self, pt):
-        """점에서 패드 가장자리까지 거리. 안쪽이면 음수."""
+        """Distance from a point to the pad edge. Negative if inside."""
         lx, ly = self.local(pt)
         hw, hh = self.w / 2, self.h / 2
         if self.kind == "circle":
@@ -89,12 +89,12 @@ class Pad:
         return self.edge_dist(pt) <= tol
 
     def seg_dist(self, a, b, step=2.0):
-        """선분(중심선)에서 패드 가장자리까지 최소 거리."""
+        """Minimum distance from a segment (centerline) to the pad edge."""
         n = max(1, int(dist(a, b) / step))
         return min(self.edge_dist((a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) for i in range(n + 1))
 
     def axis_aligned(self, a, b, tol_deg=0.5):
-        """선분 ab가 패드 축(패드 기준 0°/90°) 방향인가."""
+        """Whether segment ab runs along a pad axis (0°/90° relative to the pad)."""
         ang = (math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) - self.rot) % 90
         return min(ang, 90 - ang) <= tol_deg
 
@@ -102,7 +102,7 @@ class Pad:
         return max(self.w, self.h) / 2
 
     def bbox(self):
-        """회전을 반영한 축 정렬 bbox (실크 장애물용)."""
+        """Axis-aligned bbox accounting for rotation (for silk obstacles)."""
         if self.kind == "circle":
             r = self.w / 2
             return (self.x - r, self.y - r, self.x + r, self.y + r)
@@ -120,7 +120,7 @@ def octilinear(a, b, tol_deg=0.5):
 
 
 def corner_angle(corner, p, q):
-    """corner에서 p쪽과 q쪽으로 가는 두 선이 이루는 안쪽 각(도). 180이면 일직선."""
+    """Inner angle (degrees) between the two lines from corner toward p and toward q. 180 means a straight line."""
     ux, uy = p[0] - corner[0], p[1] - corner[1]
     vx, vy = q[0] - corner[0], q[1] - corner[1]
     nu, nv = math.hypot(ux, uy) or 1, math.hypot(vx, vy) or 1

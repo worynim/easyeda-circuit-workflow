@@ -1,4 +1,4 @@
-"""고속·차동 쌍 검사 단위 테스트 (EasyEDA 없이). 실행: python3 -m unittest discover -s tests"""
+"""Unit tests for high-speed/differential pair checks (without EasyEDA). Run: python3 -m unittest discover -s tests"""
 import os
 import sys
 import unittest
@@ -17,7 +17,7 @@ def line(i, net, a, b, layer=1, w=8):
 
 
 def board(extra_lines=(), vias=(), fills=None, pads=()):
-    """4층 보드: 2000×1000 mil, L1에 USB_DP/USB_DN 쌍(간격 8 mil, 중심 16 mil), L2(15)는 GND 채우기."""
+    """4-layer board: 2000×1000 mil, USB_DP/USB_DN pair on L1 (gap 8 mil, center 16 mil), L2 (15) is a GND fill."""
     lines = [line("p1", "USB_DP", (200, 500), (1800, 500)), line("n1", "USB_DN", (200, 516), (1800, 516))]
     lines += list(extra_lines)
     return {"lines": lines, "vias": list(vias), "pads": list(pads), "outline": [[0, 0], [2000, 1000]],
@@ -47,12 +47,12 @@ class HighSpeed(unittest.TestCase):
         self.assertEqual(rep["pairs"][0]["coupled_pct"], 100.0)
 
     def test_skew(self):
-        d = board([line("n2", "USB_DN", (1800, 516), (1800, 600))])   # N만 84 mil(2.1 mm) 더 김
+        d = board([line("n2", "USB_DN", (1800, 516), (1800, 600))])   # only N is 84 mil (2.1 mm) longer
         issues, _, _ = run(d)
         self.assertTrue(issues["A"])
 
     def test_reference_gap(self):
-        # GND 채우기가 x 900–1100 에서 끊김 → 쌍이 틈을 건넘
+        # GND fill broken at x 900–1100 → pair crosses the gap
         fills = [{"pour": "g", "layer": 15, "path": ["R", 0, 1000, 900, 1000]},
                  {"pour": "g", "layer": 15, "path": ["R", 1100, 1000, 900, 1000]}]
         issues, _, _ = run(board(fills=fills))
@@ -68,23 +68,23 @@ class HighSpeed(unittest.TestCase):
     def test_return_via_and_via_count(self):
         v = [{"net": "USB_DP", "x": 1000, "y": 500, "d": 24}]
         issues, _, _ = run(board(vias=v))
-        self.assertTrue(issues["B"])     # P 1개 / N 0개
-        self.assertTrue(issues["E"])     # GND 비아 없음
+        self.assertTrue(issues["B"])     # P 1 / N 0
+        self.assertTrue(issues["E"])     # no GND via
         v += [{"net": "USB_DN", "x": 1000, "y": 516, "d": 24}, {"net": "GND", "x": 1000, "y": 560, "d": 24}]
         issues, _, _ = run(board(vias=v))
         self.assertEqual(issues["B"], [])
         self.assertEqual(issues["E"], [])
 
     def test_clearance_and_clock(self):
-        other = line("o", "LED", (200, 545), (1800, 545))   # DN 가장자리에서 21 mil(0.53 mm)
+        other = line("o", "LED", (200, 545), (1800, 545))   # 21 mil (0.53 mm) from the DN edge
         issues, _, _ = run(board([other]))
         self.assertTrue(issues["F"])
-        far = line("c", "MCLK", (200, 560), (1800, 560))     # 36 mil(0.91 mm): 일반 넷이면 통과, 클럭이면 실패
+        far = line("c", "MCLK", (200, 560), (1800, 560))     # 36 mil (0.91 mm): passes for an ordinary net, fails for a clock
         self.assertEqual(run(board([far]))[0]["F"], [])
         self.assertTrue(run(board([far]), clock="CLK")[0]["F"])
 
     def test_stub_and_edge(self):
-        stub = line("s", "USB_DP", (1000, 500), (1000, 300))   # 쌍 중간에서 T 분기
+        stub = line("s", "USB_DP", (1000, 500), (1000, 300))   # T-branch from the middle of the pair
         issues, _, _ = run(board([stub]))
         self.assertTrue(issues["G"])
         edge = board()

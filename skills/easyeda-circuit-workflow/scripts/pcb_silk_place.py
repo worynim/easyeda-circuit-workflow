@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""실크 글자 자리 찾기와 적용 (pcb-rules.md 실크 규칙 S, api-pitfalls.md "실크 겹침").
+"""Find and apply silkscreen text positions (pcb-rules.md silk rules S, api-pitfalls.md "silk overlap").
 
-부품 외곽선 실크는 API로 좌표를 얻을 수 없으므로, Designator를 잠시 치운 상태에서 실크층만 찍은 그림을
-장애물로 쓴다. 패드·선·비아·다른 글자·작은 부품 몸체도 장애물이다.
+Part-outline silk coordinates cannot be obtained from the API, so an image of only the silk layer, captured with the
+Designators temporarily moved away, is used as the obstacle map. Pads, traces, vias, other text, and small part bodies are obstacles too.
 
-사용법:
-  python3 scripts/pcb_silk_place.py                       # 모든 부품 Designator를 자동 배치하고 적용
-  python3 scripts/pcb_silk_place.py silk.json             # 설정 파일로 (모듈 이름 글자, 보드 글자 등)
-  python3 scripts/pcb_silk_place.py silk.json --dry-run   # 자리만 계산해 보여 주고 원래대로 되돌린다
-  결과는 silk_out.json(기본, -o로 변경)에 남는다. Pillow(PIL)가 필요하다.
+Usage:
+  python3 scripts/pcb_silk_place.py                       # auto-place and apply every part Designator
+  python3 scripts/pcb_silk_place.py silk.json             # with a config file (module name text, board text, etc.)
+  python3 scripts/pcb_silk_place.py silk.json --dry-run   # only compute and show positions, then revert
+  The result is kept in silk_out.json (default, change with -o). Requires Pillow (PIL).
 
-설정 JSON (단위 mil, 층 3 윗면 실크 / 4 아랫면 실크):
+Config JSON (units mil, layer 3 top silk / 4 bottom silk):
 {
   "font_mm": 1.0, "line_mil": 6,
-  "modules": ["U1"],          # 이 부품은 Designator를 숨기고 texts의 보드 글자로 이름을 적는다
-  "skip": ["H1"],             # 건드리지 않을 부품
+  "modules": ["U1"],          # hide these parts' Designators and write their names with board text from texts
+  "skip": ["H1"],             # parts to leave untouched
   "texts": [{"text": "U1 MCU", "layer": 3, "near": [700, 1900], "search_mil": 160}],
-  "order": ["right", "below_right", "below", "above", "left"]   # 작은 부품 글자 후보 순서
+  "order": ["right", "below_right", "below", "above", "left"]   # candidate order for small-part text
 }
-규칙: 글자 높이 1 mm, 읽는 방향 0° 통일, 패드에서 띄우고, 보드 외곽 안쪽. 자리를 못 찾은 글자는 원래 자리로 돌려놓고 보고한다.
-화면 색은 EasyEDA 기본 테마 기준이다(윗면 실크 노랑, 아랫면 실크 초록, 외곽선 보라). 테마를 바꿨으면 SILK_COLORS를 고친다.
+Rules: text height 1 mm, reading direction unified at 0°, clear of pads, inside the board outline. Text that cannot be placed is returned to its original position and reported.
+Screen colors assume EasyEDA's default theme (top silk yellow, bottom silk green, outline purple). If the theme was changed, edit SILK_COLORS.
 """
 import argparse
 import json
@@ -32,12 +32,12 @@ import pcb_route_check as rc  # noqa: E402
 from pcb_geom import MM, Pad  # noqa: E402
 
 EDGE, SILK_GAP, PAD_GAP, TEXT_GAP, BODY_GAP = 14, 6, 8, 12, 4
-OFF_BOARD = -3000  # 치워 둘 x 좌표 (보드 왼쪽 바깥)
+OFF_BOARD = -3000  # x coordinate to park text at (outside the board, to the left)
 ORDER = ["right", "below_right", "below", "above", "left"]
 SILK_COLORS = {
-    3: lambda c: c[0] > 180 and c[1] > 140 and c[2] < 90,                 # 윗면 실크 (노랑)
-    4: lambda c: c[1] > 70 and c[1] > c[0] + 25 and c[1] > c[2] + 25,     # 아랫면 실크 (초록)
-    "outline": lambda c: c[0] > 90 and c[2] > 90 and c[1] < 60,           # 보드 외곽선 (보라)
+    3: lambda c: c[0] > 180 and c[1] > 140 and c[2] < 90,                 # top silk (yellow)
+    4: lambda c: c[1] > 70 and c[1] > c[0] + 25 and c[1] > c[2] + 25,     # bottom silk (green)
+    "outline": lambda c: c[0] > 90 and c[2] > 90 and c[1] < 60,           # board outline (purple)
 }
 
 PREP_JS = """
@@ -77,7 +77,7 @@ await eda.pcb_Document.save(); return n;
 
 
 class SilkMask:
-    """실크층 그림 → mil 좌표 마스크. 보드 외곽선(보라)으로 픽셀과 mil을 맞춘다."""
+    """Silk-layer image → mask in mil coordinates. Aligns pixels to mil using the board outline (purple)."""
 
     def __init__(self, path, layer, board):
         from PIL import Image
@@ -92,7 +92,7 @@ class SilkMask:
         ym = self.h // 2
         xs = [x for x in range(self.w) if purple(self.px[x, ym])]
         if not xs:
-            raise SystemExit("실크 그림에서 보드 외곽선(보라)을 찾지 못했습니다. 11층을 함께 찍었는지, 색 테마를 확인하세요.")
+            raise SystemExit("Could not find the board outline (purple) in the silk image. Check that layer 11 was captured too, and the color theme.")
         xm = (min(xs) + max(xs)) // 2
         ys = [y for y in range(self.h) if purple(self.px[xm, y])]
         lx, rx = [x for x in xs if x < xm], [x for x in xs if x > xm]
@@ -126,7 +126,7 @@ def obstacles(dump):
             obst[3].append(p.bbox())
         if p.layer in (2, 12):
             obst[4].append(p.bbox())
-    for t in dump.get("lines", []):  # 선 위 글자는 읽기 어렵다
+    for t in dump.get("lines", []):  # text over traces is hard to read
         (ax, ay), (bx, by), hw = t["a"], t["b"], t["w"] / 2
         n = max(1, int(max(abs(bx - ax), abs(by - ay)) / 10))
         for i in range(n + 1):
@@ -140,7 +140,7 @@ def obstacles(dump):
 
 
 def place(prep, cfg, board, obst, silk):
-    """글자 자리 계산. silk: {3: mask, 4: mask} (hit(box) 메서드만 있으면 된다). 반환: (배치 목록, 실패 목록)."""
+    """Compute text positions. silk: {3: mask, 4: mask} (only needs a hit(box) method). Returns: (placements, failures)."""
     comps, size = prep["comps"], prep["size"]
     order = cfg.get("order", ORDER)
     small = {d: c for d, c in comps.items() if not c.get("module")}
@@ -163,7 +163,7 @@ def place(prep, cfg, board, obst, silk):
         return not (L in silk and silk[L].hit(b))
 
     out, fails = [], []
-    for t in cfg.get("texts", []):  # 모듈·보드 글자: 시작 위치에서 나선형으로 넓혀 찾는다
+    for t in cfg.get("texts", []):  # module/board text: search outward in a spiral from the start position
         L, (sx, sy), lim = t["layer"], t["near"], t.get("search_mil", 160)
         found = None
         for r in range(0, int(lim), 10):
@@ -180,7 +180,7 @@ def place(prep, cfg, board, obst, silk):
             continue
         placed[L].append(found[2])
         out.append({"text": t["text"], "layer": L, "x": round(found[0], 1), "y": round(found[1], 1), "rot": 0})
-    for d in sorted(small):  # 작은 부품 Designator: 부품 bbox 바깥, order 순서
+    for d in sorted(small):  # small-part Designators: outside the part bbox, in order
         c = small[d]
         L = 4 if c["layer"] == 2 else 3
         x0, y0, x1, y1 = c["bbox"]
@@ -217,7 +217,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("config", nargs="?")
     ap.add_argument("-o", "--output", default="silk_out.json")
-    ap.add_argument("--dry-run", action="store_true", help="계산만 하고 Designator를 원래대로 되돌린다")
+    ap.add_argument("--dry-run", action="store_true", help="only compute, then revert the Designators")
     a = ap.parse_args()
     cfg = json.load(open(a.config)) if a.config else {}
     cfg.setdefault("modules", [])
@@ -227,7 +227,7 @@ def main():
     dump = run_js(rc.DUMP_JS)
     board = rc.board_bbox(dump)
     if not board:
-        sys.exit("보드 외곽선을 읽지 못했습니다.")
+        sys.exit("Could not read the board outline.")
     js_cfg = {"texts": [t["text"] for t in cfg.get("texts", [])], "skip": cfg["skip"], "modules": cfg["modules"],
               "fs": fs, "lw": lw, "off": board[0] + OFF_BOARD}
     prep = run_js(PREP_JS.replace("__CFG__", json.dumps(js_cfg)))
@@ -239,7 +239,7 @@ def main():
     for L, layers in ((3, [3, 11]), (4, [4, 11])):
         r = execute(pcb_snap.build_js(layers))
         if not r.get("success") or "err" in (r.get("result") or {}):
-            sys.exit(f"실크 그림 실패: {str(r)[:300]}")
+            sys.exit(f"Silk image failed: {str(r)[:300]}")
         path = os.path.join(tmp, f"silk_{L}.png")
         open(path, "wb").write(base64.b64decode(r["result"]["data"]))
         silk[L] = SilkMask(path, L, board)
@@ -252,13 +252,13 @@ def main():
     else:
         n = run_js(APPLY_JS.replace("__ITEMS__", json.dumps(items)).replace("__RESTORE__", json.dumps(restore))
                    .replace("__FS__", str(fs)).replace("__LW__", str(lw)))
-        print(f"{n}개 적용")
+        print(f"applied {n}")
     json.dump({"items": items, "fails": fails, "silk_png": tmp}, open(a.output, "w"), ensure_ascii=False, indent=1)
     for o in items:
         print(o)
     if fails:
-        print(f"자리를 못 찾음 (원래 자리로 되돌림): {', '.join(fails)}")
-    print("적용 뒤 pcb_snap.py로 3,11 / 4,11 층을 찍어 글자를 하나씩 읽어 확인한다." if not a.dry_run else "dry-run: 되돌렸습니다.")
+        print(f"no position found (returned to original position): {', '.join(fails)}")
+    print("After applying, capture layers 3,11 / 4,11 with pcb_snap.py and read every piece of text to check." if not a.dry_run else "dry-run: reverted.")
     raise SystemExit(1 if fails else 0)
 
 

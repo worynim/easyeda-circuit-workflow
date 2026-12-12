@@ -1,4 +1,4 @@
-"""새 검사·도구 단위 테스트 (EasyEDA 없이). 실행: python3 -m unittest discover -s tests"""
+"""Unit tests for newer checks and tools (without EasyEDA). Run: python3 -m unittest discover -s tests"""
 import os
 import sys
 import unittest
@@ -24,15 +24,15 @@ def pad(des, n, net, x, y, layer=1, shape=("RECT", 40, 20, 0), rot=0):
 
 class PadGeometry(unittest.TestCase):
     def test_rotated_rect(self):
-        p = Pad(0, 0, ["RECT", 40, 20, 0], rot=90)   # 회전하면 세로로 긴 패드
+        p = Pad(0, 0, ["RECT", 40, 20, 0], rot=90)   # rotated, so the pad is tall
         self.assertTrue(p.contains((0, 19)))
         self.assertFalse(p.contains((19, 0)))
         self.assertAlmostEqual(p.edge_dist((0, 30)), 10, places=6)
 
     def test_45deg_rect(self):
         p = Pad(0, 0, ["RECT", 40, 20, 0], rot=45)
-        self.assertTrue(p.contains((14, 14)))       # 긴 축 방향
-        self.assertFalse(p.contains((-14, 14)))     # 짧은 축 방향은 10 mil까지만
+        self.assertTrue(p.contains((14, 14)))       # along the long axis
+        self.assertFalse(p.contains((-14, 14)))     # along the short axis, only up to 10 mil
         self.assertTrue(p.axis_aligned((0, 0), (10, 10)))
         self.assertFalse(p.axis_aligned((0, 0), (10, 0)))
 
@@ -50,13 +50,13 @@ class PadGeometry(unittest.TestCase):
 
 class RouteRules(unittest.TestCase):
     def test_rotated_pad_entry(self):
-        # 90° 돌린 SMD 사각 패드에 세로로 들어오면 축 방향이라 F가 아니다
+        # entering a 90°-rotated SMD square pad vertically is along its axis, so not F
         d = {"lines": [line("1", "N", (0, 0), (0, 100)), line("2", "N", (0, 100), (0, 300))], "vias": [],
              "pads": [pad("R1", 1, "N", 0, 0, rot=90), pad("R2", 1, "N", 0, 300, layer=12, shape=("ELLIPSE", 60, 60))]}
         self.assertEqual(route.check(d)["F"], [])
 
     def test_smd_exit_short(self):
-        # 패드 가장자리에서 10 mil만 곧게 나가고 45°로 꺾음 → G
+        # goes straight only 10 mil from the pad edge, then bends 45° → G
         d = {"lines": [line("1", "N", (0, 0), (30, 0)), line("2", "N", (30, 0), (130, 100))], "vias": [],
              "pads": [pad("R1", 1, "N", 0, 0), pad("J1", 1, "N", 130, 100, layer=12, shape=("ELLIPSE", 60, 60))]}
         self.assertEqual(len(route.check(d)["G"]), 1)
@@ -72,8 +72,8 @@ class RouteRules(unittest.TestCase):
              "pads": [pad("R1", 1, "A", 0, 0), pad("R1", 2, "A", 200, 0), pad("R2", 1, "B", 0, 14, shape=("RECT", 4, 4, 0)),
                       pad("R2", 2, "B", 200, 14, shape=("RECT", 4, 4, 0)), pad("C1", 1, "C", 320, 0)]}
         issues = route.check(d)
-        self.assertTrue(any("2" in s for s in issues["H"]))    # 선 간격 14-10 = 4 mil < 0.2 mm
-        self.assertEqual(len(issues["I"]), 1)                 # 비아가 C1 패드에 닿음
+        self.assertTrue(any("2" in s for s in issues["H"]))    # trace gap 14-10 = 4 mil < 0.2 mm
+        self.assertEqual(len(issues["I"]), 1)                 # via touches the C1 pad
 
     def test_edge(self):
         d = {"lines": [line("1", "N", (5, 50), (5, 150))], "vias": [], "pads": [
@@ -87,7 +87,7 @@ class RouteRules(unittest.TestCase):
         th = ("ELLIPSE", 30, 30)
         d = {"lines": [line("1", "N", (0, 0), (200, 0)), line("2", "N", (100, 0), (200, 100))], "vias": [],
              "pads": [pad("A", 1, "N", 0, 0, 12, th), pad("B", 1, "N", 200, 0, 12, th), pad("C", 1, "N", 200, 100, 12, th)]}
-        self.assertTrue(any("T 분기" in s for s in route.check(d)["E"]))
+        self.assertTrue(any("T-branch" in s for s in route.check(d)["E"]))
 
     def test_layer_summary(self):
         d = {"lines": [line("1", "S", (0, 0), (MM * 10, 0), layer=1), line("2", "S", (0, 0), (MM * 2, 0), layer=2),
@@ -108,7 +108,7 @@ class PlanRoute(unittest.TestCase):
         self.assertEqual(len(out["tracks"]), 1)
 
     def test_keepout_and_stitch(self):
-        p = {"board": [0, 0, 1000, 1000], "keepouts": [{"name": "몸체", "layers": [1], "box": [400, 50, 600, 150]}],
+        p = {"board": [0, 0, 1000, 1000], "keepouts": [{"name": "body", "layers": [1], "box": [400, 50, 600, 150]}],
              "routes": [{"net": "N", "layer": 1, "width_mm": 0.25, "points": [[100, 100], [900, 100]]}],
              "stitch": {"net": "GND", "near_vias": False, "along_mm": 0, "grid_mm": 6}}
         out = plan.plan_route(p, self.dump())
@@ -133,8 +133,8 @@ class SilkPlace(unittest.TestCase):
         items, fails = silk.place(prep, {}, board, {3: [], 4: []}, {3: Mask([(470, 80, 560, 150)])})
         by = {i["text"]: i for i in items}
         self.assertEqual(fails, [])
-        self.assertGreater(by["R1"]["x"], 160)   # 오른쪽
-        self.assertLess(by["R2"]["y"], 100)      # 오른쪽이 실크로 막혀 오른쪽 아래로
+        self.assertGreater(by["R1"]["x"], 160)   # right
+        self.assertLess(by["R2"]["y"], 100)      # right is blocked by silk, so below-right
 
 
 class Bom(unittest.TestCase):
@@ -150,14 +150,14 @@ class Bom(unittest.TestCase):
         lines, summ, problems = bom_audit.audit(bom_audit.bom_lines(self.netlist()))
         self.assertEqual(summ["lines"], 4)
         self.assertEqual((summ["basic"], summ["extended"], summ["loading_fee_usd"]), (1, 1, 3.0))
-        self.assertEqual(len(problems), 2)   # C99 사용자 번호, 번호 없음
+        self.assertEqual(len(problems), 2)   # C99 user number, no number
 
     def test_live_and_sides(self):
         live = {"C25804": {"stock": 1000, "price": 0.001, "tier": "Basic"}, "C123": {"stock": 0, "price": None, "tier": "Extended"}}
         sides = {"R1": {"layer": 1, "smd": True}, "D1": {"layer": 2, "smd": True}, "J1": {"layer": 2, "smd": False}}
         _, summ, problems = bom_audit.audit(bom_audit.bom_lines(self.netlist()), live, sides)
         self.assertFalse(summ["single_side"])
-        self.assertTrue(any("재고 0" in p for p in problems))
+        self.assertTrue(any("stock 0" in p for p in problems))
 
 
 class Sheets(unittest.TestCase):
