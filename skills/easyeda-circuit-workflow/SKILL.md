@@ -67,6 +67,7 @@ The block diagram shows power flow and signal flow together. This table is the i
    - Flow is usually top→bottom, left→right. It is not an absolute rule.
    - **Do not automatically place series parts vertically.** Choose the direction that reads best, but **keep one direction within a chain.**
    - If a wire bends twice or more, try rotating the part.
+   - For repeated channel banks (shift register → driver → connector), sketch the board's physical order first and assign channels, bit order and GPIOs to match it, with matching channel counts per block (`pcb-rules.md` P16-P20). The schematic follows the placement here.
 2. Place parts tightly (5–10 between pins). Connect blocks with flags or net labels.
 3. Align the heights of nearby power/GND flags.
 4. Move the circuit into an empty area away from the title block and frame.
@@ -110,6 +111,8 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    - Crystal next to the MCU, ESD protection next to the connector (P13, P14).
    - No copper or parts under and in front of a wireless module's antenna (P7).
    - Decide positions while thinking about routing. Sketch the main power paths, and if they tangle, fix the placement first (P9).
+   - **Repeated channels (drivers, LEDs, relays, motor outputs): placement first, schematic follows (P16-P21).** One block = one source chip + one driver with matching channel counts, one row per stage with the same pitch and rotation, facing pins lined up. If facing pins meet in reverse order, change the channel/bit assignment in the schematic instead of rotating, and report any firmware effect (direction, bit order) for the user's OK.
+   - Measure the placement before routing: `python3 scripts/pcb_ratsnest.py` (straight-line crossings and length of 2-pin signal nets). Target 0 crossings; put the numbers in the report.
    - **Review a placement screenshot once before routing.**
 4. **Calculate trace width per net from current.** Do not use arbitrary values.
    ```bash

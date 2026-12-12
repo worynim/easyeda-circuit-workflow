@@ -12,7 +12,7 @@ skills/easyeda-circuit-workflow/
   SKILL.md                      작업 순서: 부품 선정 → 회로도 → 검증 → 선폭 → 배치·배선 → 실크 → DRC → 제조 파일
   references/
     schematic-rules.md          회로도 배치 규칙 (블록, 전원 포트, 라벨 위치 등)
-    pcb-rules.md                PCB 규칙: 전류 기반 선폭, 비아·핀 출구·핀 사이·2층 구성(신호 면 선택)·경로 비교·GND 스티칭, 실크
+    pcb-rules.md                PCB 규칙: 배치 우선 설계(반복 채널은 배치 순서에 맞춰 회로도 배정), 전류 기반 선폭, 비아·핀 출구·핀 사이·2층 구성(신호 면 선택)·경로 비교·GND 스티칭, 실크
     high-speed-rules.md         4층 스택업, 고속 신호(기준면·리턴 경로·임피던스·종단·스텁), 차동 쌍(길이 맞춤·간격·비아), 인터페이스별 대표값
     pcb-artwork-research.md     반도체 회사 앱노트·유명 보드·실크 관례 조사 (출처 포함)
     api-pitfalls.md             EasyEDA API를 쓰며 막혔던 점과 우회법
@@ -28,6 +28,7 @@ skills/easyeda-circuit-workflow/
     export_fab.py               Gerber/BOM/좌표 파일 출력
     jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)
     sync_check.py               회로도 넷리스트 ↔ PCB 패드 넷 비교 (importChanges 전후)
+    pcb_ratsnest.py             배치 비교: 2핀 신호 넷 직선 연결선 교차 수·길이 합 (회로도 넷을 Unique ID로 맞춤, 배선 전)
     pcb_route_check.py          배선 요약과 PASS/FAIL 검사 A–K (각도, 떠 있는 선, 꺾임, SMD 진입·출구, 간격, 비아-패드, 외곽, 떠 있는 구리). 내층 포함
     pcb_hs_check.py             고속·차동 넷 검사 A–H (쌍 길이차, 비아, 결합, 기준면 연속, 리턴 비아, 간격, 스텁, 외곽)
     pcb_geom.py                 패드 모양(회전한 사각·타원)과 거리 계산 (검사 스크립트 공용)

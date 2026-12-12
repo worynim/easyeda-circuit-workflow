@@ -12,7 +12,7 @@ For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast 
 |---|---|
 | Trace width unified to one value with no basis | Trace-width procedure, W3 |
 | A ×2 margin applied again to a current that is already the worst case (sum of all load peaks), making traces excessively wide | W3: ×1 for worst case |
-| Thinking about routing only after placement is finished. As a result traces tangle and cut the opposite-side GND | P9, W21 |
+| Thinking about routing only after placement is finished. As a result traces tangle and cut the opposite-side GND | P9, W21, P16-P21 |
 | A bypass C hung as a branch behind the power pin (power trace → pin → C) | W24, P9 |
 | Signals scattered over both sides, fragmenting the opposite-side GND plane | W16 |
 | Routing a power trace far around the board edge and thinking it avoided cutting the GND plane | W16: keep it short; edge only when start and end are near the edge |
@@ -27,6 +27,9 @@ For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast 
 | The Designator of a part rotated 180° ends up upside down | Reset the text rotation to 0 after rotating |
 | PCB net names come out like `$1N29` | Name nets in the schematic first |
 | Judging "everything is connected" from screenshots only | Review method: judge with scripts and DRC |
+| Treating the schematic as fixed and trying to untangle a driver bank only by rotating parts. Two facing ICs that both number pins counter-clockwise always meet in reverse order, and no rotation fixes that | P16-P21: plan the placement first, then change channel/bit assignment in the schematic to match |
+| Splitting a repeated block over several board edges (top/bottom/side), so the signal flow loops and lines cross | P17: one row per stage, one flow direction |
+| A driver with a different channel count from its source (8-bit shift register → 7-channel driver), so every block straddles two chips | P16: one block = one source chip + one driver chip |
 
 ## Placement rules
 
@@ -48,6 +51,23 @@ For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast 
 | P13 | Put crystals/oscillators right next to the MCU pins with short traces and GND plane underneath. Do not run other signals nearby. Surround the crystal and load caps with GND and tie it to the GND below with vias (ST AN2867) |
 | P14 | Put ESD/TVS protection **right next to the connector**. If placed next to the IC it protects, the surge travels through the board first |
 | P15 | Mounting holes (3.2 mm diameter for M3) get a keepout of at least 1 mm for copper and parts around them. Also consider the screw head size |
+
+### Placement-first co-design (repeated channels: drivers, LEDs, relays, motor/servo outputs)
+
+Routing is decided at placement, and placement is decided together with the schematic's channel assignment. Do not draw the whole schematic and then place; decide the physical order first and let the schematic follow it.
+
+| # | Rule |
+|---|---|
+| P16 | **One block = one source + one driver + its outputs.** Choose parts so channel counts match (8-bit shift register ↔ 8-channel driver such as ULN2803 ↔ two 4-wire motors). A mismatch (8 bits → 7-channel ULN2003) makes every block straddle two chips, lengthens lines and makes them cross. If the part change affects cost or availability, propose it with the numbers |
+| P17 | **Stack one row per stage, signal flowing one way.** Example: controller → shift-register row → driver row → connector row → board edge. Identical blocks get the same pitch and the same rotation in one row. Put same-type connectors on one edge, rotated so same-function pins (e.g. all 5V pins) form one straight line; the power trace then becomes one straight strip. Put external inputs (DC jack, USB) on one edge with the power section next to them |
+| P18 | **Line up facing pins.** Place the facing chips so each output pin has the same x (or y) as the input it drives; the target is short straight lines. Daisy chains (QH'→SER) follow the row direction, with chain input/output headers at the two ends of the row |
+| P19 | **Fix reversed order in the schematic, not with rotation.** When two facing ICs both number pins counter-clockwise, outputs and inputs meet in reverse order; rotating does not change that. Swap the channel assignment (net labels) on one side instead. Things that can change without changing function: driver channel assignment, shift-register bit order, MCU GPIO choice, connector numbering, which of identical parts serves which channel |
+| P20 | **Report firmware-visible effects and ask.** A reassignment can reverse a motor's coil order (direction), bit order, or GPIO numbers. Write the effect in the report (e.g. "IN1 drives coil D: motor direction reversed, handle in code") and get the user's OK before changing the schematic. Propose the schematic relabel before proposing vias or crossed traces |
+| P21 | **Measure before routing.** Run `scripts/pcb_ratsnest.py` (schematic nets matched by Unique ID): straight-line crossings of 2-pin signal nets, total length, axis-aligned count. Target 0 crossings for signal nets. When crossings remain, first check whether P19 removes them, then move parts. Put the before/after numbers in the placement report |
+
+Do not: keep the schematic fixed and only rotate; scatter one block type over several edges; mix rotations among identical parts.
+
+Example (8× 4-wire stepper board, 2 layers, 106.5 × 40.5 mm): top edge 8 XH connectors with 5V pins in one line, DC jack and MCU USB-C on the same edge; ULN2803 row (outputs up); 74HC595 row (outputs up, 2.3 mm straight lines to the driver inputs, chain running along the row); chain headers at both ends. Result 0 crossings and 458 mm straight-line length, versus 75-158 crossings and about 1000 mm for the earlier layout that kept the schematic fixed and spread blocks over three edges.
 
 ## Trace-width calculation
 
