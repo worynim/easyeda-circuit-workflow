@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 
 import easyeda_to_spice as spice  # noqa: E402
+import pcb_ratsnest as rat  # noqa: E402
 import pcb_route_check as route  # noqa: E402
 import pcb_snap  # noqa: E402
 import sch_layout_check as layout  # noqa: E402
@@ -140,6 +141,34 @@ class TraceWidth(unittest.TestCase):
     def test_floor(self):
         self.assertEqual(trace_width.design_width_mm(0.001, kind="signal")[-1], 0.25)
         self.assertEqual(trace_width.design_width_mm(0.001, kind="power")[-1], 0.4)
+
+
+class Ratsnest(unittest.TestCase):
+    def test_cross_and_touch(self):
+        self.assertTrue(rat.segments_cross(((0, 0), (10, 10)), ((0, 10), (10, 0))))
+        self.assertFalse(rat.segments_cross(((0, 0), (10, 0)), ((0, 5), (10, 5))))     # parallel
+        self.assertFalse(rat.segments_cross(((0, 0), (10, 0)), ((10, 0), (10, 10))))   # touching end
+
+    def test_facing_pins_same_order_vs_reversed(self):
+        # two rows of 4 pins: same order -> 0 crossings, reversed order -> 4*3/2 = 6
+        same = {f"N{i}": ((i * 50, 0), (i * 50, 100)) for i in range(4)}
+        rev = {f"N{i}": ((i * 50, 0), ((3 - i) * 50, 100)) for i in range(4)}
+        self.assertEqual(len(rat.crossings(same)), 0)
+        self.assertEqual(len(rat.crossings(rev)), 6)
+
+    def test_two_pin_nets_by_unique_id(self):
+        nets = {("u1", "1"): "SIG", ("u2", "1"): "SIG", ("u1", "2"): "5V", ("u2", "2"): "GND",
+                ("u1", "3"): "BUS", ("u2", "3"): "BUS", ("u3", "1"): "BUS"}
+        pads = [("u1", "OLD1", "1", 0, 0), ("u2", "OLD2", "1", 0, 100), ("u1", "OLD1", "2", 50, 0),
+                ("u2", "OLD2", "2", 50, 100), ("u1", "OLD1", "3", 9, 0), ("u2", "OLD2", "3", 9, 9), ("u3", "X", "1", 1, 1)]
+        self.assertEqual(rat.two_pin_nets(pads, nets), {"SIG": [(0, 0), (0, 100)]})   # power and 3-pin nets left out
+        self.assertEqual(rat.summarize({"SIG": ((0, 0), (0, 393.7))}, [])["length_mm"], 10.0)
+
+    def test_power_names(self):
+        for n in ("GND", "5V", "3V3", "+12V", "VBUS", "VCC_IO"):
+            self.assertTrue(rat.is_power(n), n)
+        for n in ("M1_A", "SR_CLK", "SDA", "EXP_IO5"):
+            self.assertFalse(rat.is_power(n), n)
 
 
 if __name__ == "__main__":
