@@ -1,4 +1,5 @@
 """Unit tests for newer checks and tools (without EasyEDA). Run: python3 -m unittest discover -s tests"""
+import math
 import os
 import sys
 import unittest
@@ -9,6 +10,7 @@ import bom_audit  # noqa: E402
 import eda_exec  # noqa: E402
 import pcb_plan_route as plan  # noqa: E402
 import pcb_route_check as route  # noqa: E402
+import pcb_route_compare as compare  # noqa: E402
 import pcb_silk_place as silk  # noqa: E402
 import sch_layout_check as layout  # noqa: E402
 from pcb_geom import MM, Pad  # noqa: E402
@@ -95,6 +97,23 @@ class RouteRules(unittest.TestCase):
         s = route.layer_summary(d)
         self.assertEqual((s["gnd_side"], s["opposite_side_copper_mm"]), ("bottom", 2.0))
 
+    def test_k_fill_units_and_tht_ring(self):
+        # fill path in 10-mil units; THT pad and via centers sit in clearance holes, the piece reaches only their edge
+        th = ("ELLIPSE", 60, 60)
+        hole = ["R", 10, 90, 80, 80]  # x 100..900, y 100..900 mil after ×10, with a void around each part below
+        d = {"outline": [[0, 0], [1000, 1000]], "lines": [], "pads": [pad("J1", 1, "GND", 125, 500, 12, th)],
+             "vias": [{"id": "v", "net": "GND", "x": 875, "y": 500, "d": 24}],
+             "pours": [{"id": "p", "net": "GND", "layer": 2}], "fills": [{"pour": "p", "layer": 2, "path": hole}]}
+        self.assertEqual(route.check(d)["K"], [])
+
+    def test_smd_exit_t_split_ok(self):
+        # exit stub from an SMD pad ends on a trunk that EasyEDA split into two collinear pieces at the junction
+        d = {"lines": [line("s", "N", (0, 0), (0, -20)), line("t1", "N", (-200, -20), (0, -20)),
+                       line("t2", "N", (0, -20), (200, -20))], "vias": [],
+             "pads": [pad("U", 1, "N", 0, 0, 1, ("RECT", 20, 20, 0)), pad("A", 1, "N", -200, -20, 12, ("ELLIPSE", 30, 30)),
+                      pad("B", 1, "N", 200, -20, 12, ("ELLIPSE", 30, 30))]}
+        self.assertEqual(route.check(d)["G"], [])
+
 
 class PlanRoute(unittest.TestCase):
     def dump(self):
@@ -115,6 +134,28 @@ class PlanRoute(unittest.TestCase):
         self.assertTrue(any(f.startswith("K ") for f in out["fails"]))
         self.assertGreater(out["stitch_count"], 0)
         self.assertTrue(all(v["net"] == "GND" for v in out["vias"]))
+
+    def test_stitch_hole_gap_same_net(self):
+        # same-net THT pad: a stitching via must keep drill-to-drill distance, not just touch the pad
+        d = {"pads": [dict(pad("H", 1, "GND", 500, 500, 12, ("ELLIPSE", 66, 66)), hole=40)], "lines": [], "vias": []}
+        p = {"board": [0, 0, 1000, 1000], "routes": [], "stitch": {"net": "GND", "near_vias": False, "along_mm": 0, "grid_mm": 2}}
+        out = plan.plan_route(p, d)
+        hv = plan.RULES["via_hole_mm"] * MM
+        gap = min(math.dist((v["x"], v["y"]), (500, 500)) for v in out["vias"]) - 20 - hv / 2
+        self.assertGreaterEqual(gap, plan.RULES["hole_gap_mm"] * MM - 0.01)
+
+
+class RouteCompare(unittest.TestCase):
+    def test_w16_numbers(self):
+        # baseline: a signal on the bottom (GND side) with a via pair; new: same signal moved to the top
+        A = {"lines": [line("1", "S", (0, 0), (MM * 20, 0), layer=2), line("2", "S", (0, 0), (MM * 30, 0), layer=1)],
+             "vias": [{"id": "v", "net": "S", "x": 0, "y": 0}], "pads": []}
+        B = {"lines": [line("1", "S", (0, 0), (MM * 50, 0), layer=1)], "vias": [], "pads": [],
+             "copperFills": [{"id": "f", "net": "5V", "layer": 1, "bbox": [0, 0, MM * 4, MM * 7]}]}
+        md = compare.report(A, B, "a", "b")
+        self.assertIn("| bottom 20.0 | bottom 0.0 |", md)
+        self.assertIn("| 1 / 1 | 0 / 0 |", md)
+        self.assertIn("5V L1 4.0×7.0 mm", md)
 
 
 class SilkPlace(unittest.TestCase):

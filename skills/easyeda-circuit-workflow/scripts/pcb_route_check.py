@@ -19,19 +19,23 @@ Checks:
   F square pad entry  a trace attached to an SMD square pad in a direction off the pad axis (45°, etc.) (W20). Accounts for pad rotation.
             Through-hole pads (round or square) are an exception
   G SMD exit  a trace leaving an SMD pad along the axis bends within --smd-exit-mm (default 1 mm) of the pad edge (W12).
-            Exception if it continues straight into another pad, via, or T-branch
+            Exception if it continues straight into another pad, via, or T-branch (also a T-branch whose trunk EasyEDA
+            split into two collinear pieces at the junction)
   H clearance    edge-to-edge clearance between copper of different nets (traces, vias, pads) below --clearance-mm (default 0.2 mm) (W4). Pad-to-pad is not checked
   I via-pad  via edge to SMD pad edge clearance below --via-pad-mm (default 0.25 mm), or a via in a pad (W11)
   J outline    a trace or via within --edge-mm (default 0.3 mm) of the board outline bbox (W9). Skipped if the outline cannot be read
-  K floating copper  a fill (pour) piece containing fewer than 2 same-net pads, vias, or trace ends (W28).
+  K floating copper  a fill (pour) piece touching fewer than 2 same-net pads, vias, or trace ends (W28).
             0 means an island touching nothing, 1 means a piece touching at only one point. Also reports pours with preserve islands on.
-            Run after rebuilding fills (rebuildAllCopperRegions). Skipped if there are no fills
+            Fill piece paths come in 10-mil units (scaled automatically). Through-hole pads and vias sit in a clearance hole
+            joined by thermal spokes, so a point on a ring inside the pad also counts as touching.
+            Run after rebuilding fills (pcb_PrimitivePour.rebuildAllCopperRegions). Skipped if there are no fills
 
 The summary shows traces and vias per net, and non-GND copper length per layer (W16 "opposite-side copper length").
 Open nets (not connected) are judged not by this script but by the DRC violation list from pcb_drc.py.
 Units are mil (per the trace/via/pad getters). Layers: 1 Top, 2 Bottom, 11 Board Outline, 12 Multi (through-hole),
 15–44 inner 1–30 (on a 4-layer board 15 = layer 2, 16 = layer 3). The dump also includes the copper layer list (copperLayers) and
-the differential pairs registered in EasyEDA (diffPairs).
+the differential pairs registered in EasyEDA (diffPairs), copper fill shapes (copperFills: net, layer, bbox) and
+keepout regions (regions: layer, rule types, name, bbox). Pads carry their drill (hole).
 pcb_hs_check.py does the high-speed/differential pair checks from this dump.
 """
 import argparse
@@ -69,7 +73,7 @@ for (const c of await eda.pcb_PrimitiveComponent.getAll())
   for (const p of (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId()) || []))
     out.pads.push({ des: c.getState_Designator(), n: p.getState_PadNumber(), net: p.getState_Net() || "",
       x: p.getState_X(), y: p.getState_Y(), layer: p.getState_Layer(), pad: p.getState_Pad(),
-      rot: p.getState_Rotation ? p.getState_Rotation() : 0 });
+      rot: p.getState_Rotation ? p.getState_Rotation() : 0, hole: p.getState_Hole ? p.getState_Hole() : null });
 out.pours = [];
 for (const p of (await eda.pcb_PrimitivePour.getAll()) || [])
   out.pours.push({ id: p.getState_PrimitiveId(), net: p.getState_Net() || "", layer: p.getState_Layer(),
@@ -78,6 +82,15 @@ out.fills = [];
 for (const q of (await eda.pcb_PrimitivePoured.getAll()) || [])
   for (const f of (q.getState_PourFills() || []))
     if (f.fill && f.path) out.fills.push({ pour: q.getState_PourPrimitiveId(), layer: q.getState_Layer(), path: f.path.getSource() });
+out.copperFills = []; out.regions = [];
+try { for (const f of (await eda.pcb_PrimitiveFill.getAll()) || []) {
+  const bb = await eda.pcb_Primitive.getPrimitivesBBox([f.getState_PrimitiveId()]);
+  out.copperFills.push({ id: f.getState_PrimitiveId(), net: f.getState_Net() || "", layer: f.getState_Layer(),
+    bbox: bb ? [bb.minX, bb.minY, bb.maxX, bb.maxY] : null }); } } catch (e) {}
+try { for (const r of (await eda.pcb_PrimitiveRegion.getAll()) || []) {
+  const bb = await eda.pcb_Primitive.getPrimitivesBBox([r.getState_PrimitiveId()]);
+  out.regions.push({ id: r.getState_PrimitiveId(), layer: r.getState_Layer(), rules: r.getState_RuleType() || [],
+    name: r.getState_RegionName ? r.getState_RegionName() || "" : "", bbox: bb ? [bb.minX, bb.minY, bb.maxX, bb.maxY] : null }); } } catch (e) {}
 out.copperLayers = [];
 try { for (const L of (await eda.pcb_Layer.getAllLayers()) || [])
   if (L.id === 1 || L.id === 2 || (L.id >= 15 && L.id <= 44))
@@ -184,6 +197,21 @@ def in_fill(pt, rs):
     return bool(rs) and inside(pt, rs[0]) and not any(inside(pt, h) for h in rs[1:])
 
 
+def fill_scale(d):
+    """Unit of fill piece paths: EasyEDA returns them in 10-mil units. Detected from the board outline; 1 if they already look like mil."""
+    board = board_bbox(d)
+    xs = [abs(t) for f in d.get("fills") or [] for r in rings(f.get("path") or []) for q in r for t in q]
+    if not board or not xs:
+        return 1
+    return 10 if max(xs) * 3 < max(abs(v) for v in board) else 1
+
+
+def touches(fill_rings, x, y, r):
+    """Pad/via at (x, y) touches the fill: its center, or a point on a ring of radius r (thermal spokes reach the pad edge)."""
+    return in_fill((x, y), fill_rings) or any(
+        in_fill((x + r * math.cos(k * math.pi / 8), y + r * math.sin(k * math.pi / 8)), fill_rings) for k in range(16))
+
+
 def check_pours(d):
     """K: count same-net connection points (pads, vias, trace ends) in each fill piece."""
     out = []
@@ -191,15 +219,19 @@ def check_pours(d):
     for p in pours.values():
         if p.get("keepIslands"):
             out.append(f"{p['net']} L{p['layer']} pour {p.get('name') or p['id']}: preserve islands is on")
+    k = fill_scale(d)
+    pads = [(q, Pad.from_dump(q)) for q in d["pads"]]
     for f in d.get("fills") or []:
         p = pours.get(f.get("pour"), {})
         net, layer = p.get("net", f.get("net", "")), f.get("layer", p.get("layer"))
-        rs = rings(f.get("path") or [])
+        rs = [[(x * k, y * k) for x, y in r] for r in rings(f.get("path") or [])]
         if not rs or len(rs[0]) < 3:
             continue
-        n = sum(1 for v in d["vias"] if v["net"] == net and in_fill((v["x"], v["y"]), rs))
-        n += sum(1 for q in d["pads"] if q.get("net") == net and q.get("layer", 1) in (layer, 12)
-                 and in_fill((q["x"], q["y"]), rs))
+        n = sum(1 for v in d["vias"] if v["net"] == net and touches(rs, v["x"], v["y"], 0.45 * (v.get("d") or 24)))
+        for q, pad in pads:
+            if q.get("net") == net and q.get("layer", 1) in (layer, 12):
+                r = 0.45 * (max(pad.w, pad.h) if q.get("layer") == 12 else min(pad.w, pad.h))
+                n += touches(rs, q["x"], q["y"], r)
         n += sum(1 for l in d["lines"] if l["net"] == net and l["layer"] == layer
                  for e in ("a", "b") if in_fill(l[e], rs))
         if n < 2:
@@ -253,6 +285,8 @@ def check(d, opts=None):
             if any(h[0] in ("via", "pad", "mid") for h in hits):
                 return None
             ends = [h[1] for h in hits if h[0] == "end" and h[1]["id"] not in seen]
+            if len(ends) == 2 and collinear(ends[0], ends[1]) and not collinear(cur, ends[0]):
+                return None  # T-branch onto a trunk that EasyEDA split into two pieces at the junction
             if len(ends) == 1 and collinear(cur, ends[0]):
                 cur = ends[0]
                 seen.add(cur["id"])

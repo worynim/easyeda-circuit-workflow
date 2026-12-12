@@ -22,7 +22,7 @@ python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resista
 1. The script fetches candidates from the public jlcsearch API (no install, no key) and sorts them `stock>0 → Basic → Preferred → price`.
 2. Find the part in the EasyEDA library by the chosen C number: `eda.lib_Device.getByLcscIds(["C25744"])`.
 3. After placing, read back that the C number is still in the properties (`Supplier Part`, etc.).
-4. If jlcsearch is unreachable, check stock, category, and price directly on the JLCPCB part page.
+4. If jlcsearch is unreachable, check stock, category, and price directly on the JLCPCB part page. **jlcsearch can also be wrong without failing**: it may return stock as null, or miss a part (or a whole variant family) entirely. Confirm every part that decides the design (main ICs, anything where stock or Basic status changes the choice) on the JLCPCB part page before reporting it.
 5. When the schematic is done, audit everything at once with `python3 scripts/bom_audit.py --pcb`: missing C numbers, user part numbers (C99…, modules), 0 stock, Basic/Preferred/Extended counts and expected loading fees, whether SMDs are on both sides.
 
 ## Default choice conventions
