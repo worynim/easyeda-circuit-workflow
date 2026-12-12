@@ -30,6 +30,7 @@ python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resista
 - Passive size: 0402/0603 for machine assembly, 0805 or larger for hand soldering. Using one size within a board makes it easier to pick Basic parts.
 - Capacitor voltage rating at least 2× the applied voltage (ceramics lose capacitance with DC bias); use X5R/X7R. Avoid Y5V.
 - For regulators and charger ICs, use the datasheet's recommended circuit and part values as is; if you change them, write down why.
+- **Match channel counts between chained parts.** When a source drives a driver (shift register bits → driver array channels, expander port → buffer), prefer parts whose widths match (e.g. 8 bits ↔ 8 channels) so one block ends at a chip boundary. Mismatched widths (e.g. 8 ↔ 7) split a block across chips and cause long, crossing traces. If the matching part is not Basic, compare the loading fee against the simpler layout and report the trade-off.
 - For connectors, look first at standard items whose mates (cables, mating connectors) are easy to get (JST PH/XH, 2.54 mm headers, 16-pin USB-C for power).
 
 ## Notes

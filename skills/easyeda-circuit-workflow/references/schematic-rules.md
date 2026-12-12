@@ -56,7 +56,8 @@ Coordinate units (EasyEDA Pro): 1 schematic unit = 10 mil, y is + upward. The A4
 - Add short comments to important design choices: LED current, divider ratio, pull-up value, why a reverse-voltage protection was chosen (`design-checklist.md` D7, D8).
 - Fill in the title block (board name, version, date).
 - Draw connectors with both pin numbers and signal names visible, in the same pin order as the real connector. That lets you check it mates with the board on the other end of the cable.
-- If the circuit overflows one sheet, split sheets by function (power / MCU / I/O) and connect sheets with the same net names.
+- **Try one sheet first.** For a small or medium circuit, use one larger sheet (A3) rather than several pages; a person reads one sheet faster. Split sheets by function (power / MCU / I/O, same net names across sheets) only when one A3 sheet becomes unreadable.
+- **Draw repeated channels the way they will be placed.** When channels repeat (source IC → driver → connector), draw them as identical strips in signal-flow order, with interchangeable pins assigned in physical pin order (`pcb-rules.md` W21), so the schematic does not cross either and matches the PCB.
 - Put mounting holes, test points, and fiducials in the schematic as symbols too, so they carry over to the PCB.
 
 ## Notes (not quite rules)
