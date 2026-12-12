@@ -133,7 +133,10 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    - Bundle traces that go the same way side by side. Pass between pins only when clearance on both sides is ≥ 0.3 mm (W13).
    - Consider corridors starting from the short inner path, and compare candidates on total length, signal via count, and opposite-side copper length (W23). For power traces too, choose the side that does not cut across the GND plane (W16).
    - No vias inside a pad or within 0.25 mm of a pad edge.
-   - On 2-layer boards, gather signals on the side with more parts, and keep the GND plane on the side with fewer signals as unbroken as possible. Power traces also take short paths that cut the GND plane less. Routing around the edge is only for when start and end are near the edge (W16). Keep copper at least 0.3 mm from the outline.
+   - On 2-layer boards, gather signals on the side with more parts, and keep the GND plane on the side with fewer signals as unbroken as possible. The GND side is chosen per board, not fixed as bottom. Power traces also take short paths that cut the GND plane less. Routing around the edge is only for when start and end are near the edge (W16), except long buses, which stay on one side along the edge rather than splitting over both layers (W29). Keep copper at least 0.3 mm from the outline.
+   - **Write the W16 numbers in the route plan for each candidate**: non-GND copper on the GND side, GND fill pieces per layer, signal vias. If a small part move or connector rotation would keep a route on the signal side, propose it to the user (P19).
+   - High-current switch areas use copper fills (W30). Load outputs are sized by load current and go out with one 45° diagonal (W31).
+   - Antenna end: full keepout (pour, traces, vias) on every copper layer to the board edge (P7).
    - Make bypass/bulk caps pass in the order "power trace → C → power pin". This order is set by placement, so put the C between the supply side and the power pin (W24, P9).
    - Keep one GND and do not split it. Separate analog and digital by placement (W5).
    - GND stitching vias: beside signal vias that change layers, beside long traces, and in a grid in empty areas.
@@ -154,6 +157,10 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    python3 scripts/pcb_hs_check.py --profile usb2   # when there are high-speed/differential nets: pair length mismatch, vias, coupling, reference plane, return vias, spacing, stubs, outline (A–H)
    ```
    Confirm 0 DRC violations. If exceptions remain, write down the cause and ask the user how to handle them.
+   Before the user edits the routing, keep this state as a baseline (dump, snapshots, check results). After their edit, compare and learn from it (`pcb-rules.md` "Review method"):
+   ```bash
+   python3 scripts/pcb_route_compare.py review/route_v1/pcb_dump.json --base-images review/route_v1
+   ```
 8. Audit the BOM: missing LCSC numbers, stock, Basic/Extended and expected loading fees, whether single-side assembly is possible.
    ```bash
    python3 scripts/bom_audit.py --pcb
@@ -170,10 +177,12 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
   - Board size
   - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width
   - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table)
+  - W16 numbers: GND side, its non-GND copper length, GND fill pieces per layer, signal via count
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
   - If there are high-speed signals: layer count and reason, stackup name and layer roles, high-speed net table (net·pair / target impedance / layer / width·spacing / length·mismatch / via count), `pcb_hs_check.py` results and "not evaluated" items (`high-speed-rules.md` section 7)
   - Circuit checklist D1–D15 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
   - Files generated
   - What a person had to help with by hand
   - What the user must decide
+- When one message asks several sets of questions, number them in one scheme (1, 2, 3 / 1-a, 1-b). Do not mix labels such as "card A/B" with "(a)(b)": a reply like "A" then becomes ambiguous.
 - Generalize new feedback from the user into **a rule that works for any board**, not a story about a specific board, and add it to this skill's `references/`. Do not put board names, part numbers, or coordinates in rules.

@@ -14,7 +14,7 @@ Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom):
 {
   "board": [x0, y0, x1, y1],                 # if omitted, the dump's outline bbox
   "rules": {"clearance_mm": 0.2, "edge_mm": 0.3, "via_pad_mm": 0.25, "smd_exit_mm": 1.0,
-            "via_d_mm": 0.6, "via_hole_mm": 0.3, "pad_entry_mm": 1.5},
+            "via_d_mm": 0.6, "via_hole_mm": 0.3, "pad_entry_mm": 1.5, "hole_gap_mm": 0.5},
   "keepouts": [{"name": "module body", "layers": [1], "box": [x0, y0, x1, y1], "vias": true}],
   "routes": [{"net": "VSYS", "layer": 2, "width_mm": 0.6, "points": [[x, y], [x, y], ...]}],
   "vias": [{"net": "3V3", "x": 440, "y": 1290}, {"net": "VSYS", "x": 0, "y": 0, "d_mm": 1.0, "hole_mm": 0.5}],
@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pcb_route_check as rc  # noqa: E402
 from pcb_geom import MM, Pad, dist, point_seg_dist  # noqa: E402
 
-RULES = dict(rc.DEFAULTS, via_d_mm=0.6, via_hole_mm=0.3, pad_entry_mm=1.5)
+RULES = dict(rc.DEFAULTS, via_d_mm=0.6, via_hole_mm=0.3, pad_entry_mm=1.5, hole_gap_mm=0.5)
 
 
 def build(plan, dump, with_existing=False):
@@ -93,6 +93,16 @@ def keepout_issues(d, plan, r):
     return out
 
 
+def pad_hole(q, p):
+    """Drill diameter (mil) of a through-hole pad from the dump; 0 for SMD. Older dumps without "hole": 60% of the smaller pad size."""
+    if q.get("layer") != 12:
+        return 0
+    h = q.get("hole")
+    if isinstance(h, (list, tuple)):
+        h = next((v for v in h if isinstance(v, (int, float))), None)
+    return float(h) if isinstance(h, (int, float)) and h > 0 else 0.6 * min(p.w, p.h)
+
+
 def add_stitching(d, plan, r):
     """GND stitching vias (W18): ① beside signal/power vias that change layers ② along long traces ③ grid in empty areas. Returns the list of vias added."""
     st = plan.get("stitch")
@@ -103,6 +113,8 @@ def add_stitching(d, plan, r):
     rad = vd / 2
     clr, edge, vpg = r["clearance_mm"] * MM, r["edge_mm"] * MM, r["via_pad_mm"] * MM
     pads = [Pad.from_dump(p) for p in d["pads"]]
+    holes = [pad_hole(q, p) for q, p in zip(d["pads"], pads)]
+    hgap = r["hole_gap_mm"] * MM
     board = rc.board_bbox(d)
     keep = [k for k in plan.get("keepouts", []) if k.get("vias")]
     added = []
@@ -112,9 +124,11 @@ def add_stitching(d, plan, r):
             return False
         if any(k["box"][0] - rad <= x <= k["box"][2] + rad and k["box"][1] - rad <= y <= k["box"][3] + rad for k in keep):
             return False
-        for p in pads:
+        for p, h in zip(pads, holes):
             g = p.edge_dist((x, y)) - rad
             if (p.smd and g < vpg) or (p.net != net and g < clr):
+                return False
+            if h and dist((x, y), (p.x, p.y)) - h / 2 - vh / 2 < hgap:  # drill-to-drill, same net too
                 return False
         for l in d["lines"]:
             if l["net"] != net and point_seg_dist((x, y), l["a"], l["b"]) - l["w"] / 2 - rad < clr:
