@@ -110,7 +110,8 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    - Split into zones. Keep noise sources (switching supplies, motor/speaker drivers, clocks) away from sensitive parts (analog, ADC, microphones, sensors) (`pcb-rules.md` P3, W19).
    - Place major parts (MCU, display, large modules) balanced on the board's reference axes. Do not push them to one side because of small parts (P10). Parts people look at face outward (P11).
    - Crystal next to the MCU, ESD protection next to the connector (P13, P14).
-   - No copper or parts under and in front of a wireless module's antenna (P7).
+   - No copper or parts under and in front of a wireless module's antenna; check where the antenna really is first (P7).
+   - Group each functional block and put the block where its links are shortest, not necessarily next to the MCU (P20). Controls go where they are easy to operate with short wiring (P21). Count module stand-off height (pin headers) in clearance checks (P22).
    - Decide positions while thinking about routing. Sketch the main power paths, and if they tangle, fix the placement first (P9).
    - **Repeated channels**: place them as strips in signal-flow order (source row → driver row → connector row → edge), equal pitch and rotation, facing pins aligned (P16, P17). Reassign interchangeable pins in the schematic to remove crossings instead of rotating or adding vias (W21), and report the firmware effect. Count ratsnest crossings and total length before the review with `scripts/pcb_ratsnest.py` (P18).
    - **Review a placement screenshot once before routing.**

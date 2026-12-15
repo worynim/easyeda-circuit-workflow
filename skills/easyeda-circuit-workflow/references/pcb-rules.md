@@ -20,7 +20,7 @@ For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast 
 | Fixing "bottom = GND" in advance instead of choosing the side with fewer signals; splitting long buses over both layers | W16, W29 |
 | Route plan and report without the W16 numbers, so a fragmented GND side goes unnoticed | W16 |
 | Generalizing a layout trick from a repeated-block board (one supply bar across the chip row) to boards without that repetition | P16 |
-| Antenna keepout that blocks only the pour, leaving traces and vias in front of the antenna | P7 |
+| Antenna keepout that blocks only the pour, leaving traces and vias in front of the antenna (unless it is a stated, user-approved exception) | P7 |
 | Routing a power trace far around the board edge and thinking it avoided cutting the GND plane | W16: keep it short; edge only when start and end are near the edge |
 | Routing signals around the edge, adding length and vias | W23: shortest path is the default |
 | Right-angle bends remain. Checking only segment angles misses the right angle formed by a 0° segment + a 90° segment | W1, check E |
@@ -45,7 +45,7 @@ For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast 
 | P4 | Designators upright, **in the same position on every part** (default: below-right, otherwise right). Not overlapping pads or the outline |
 | P5 | Polarized parts must have their polarity mark visible on the silk |
 | P6 | Keep the board small with rounded corners (R ≈ 1 mm). No large empty areas |
-| P7 | **No copper (including GND plane) or parts under and in front of a wireless module's antenna.** Put the antenna toward the board edge, sticking out past the board if possible. Follow the keep-out drawing in the module datasheet. Make it a **full keepout on every copper layer** — pour, traces and vias (region rule types 5, 6, 7) — from the antenna end of the module to the board edge, regardless of how the module is mounted (W14). A pour-only keepout still lets traces in |
+| P7 | **No copper (including GND plane) or parts under and in front of a wireless module's antenna.** Put the antenna toward the board edge, sticking out past the board if possible. Follow the keep-out drawing in the module datasheet. Make it a **full keepout on every copper layer** — pour, traces and vias (region rule types 5, 6, 7) — from the antenna end of the module to the board edge, regardless of how the module is mounted (W14). A pour-only keepout still lets traces in. **First check where the antenna really is on the module** (datasheet drawing or the part itself; on some modules it sits right beside signal pins) and draw the keepout over the antenna, not just "past the module end". If the module's own pins sit inside the antenna area so traces must pass through it, a pour-only (copper-fill) keepout with the fewest possible traces is an acceptable, deliberate exception: state it and get the user's OK |
 | P8 | 0 DRC violations. Record the reason for any intended exception |
 | P9 | **Decide part positions while thinking about routing.** Before finalizing placement, sketch the paths of the main nets (power, traces that could cut the GND plane), and if they tangle, fix the placement first. Put bypass/bulk caps between the side power comes in from and the part's power pin, so "power trace → C → power pin" is short (W24) |
 | P10 | **Place major parts (MCU, display, large modules) on the board's reference axes.** Do not let small parts (switches, connectors) push major parts to one side. A balanced layout comes before awkwardly rotating a large module to shrink the board |
@@ -58,6 +58,9 @@ For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast 
 | P17 | **Align facing pins.** Place a source IC and the IC it drives so each output pin sits at the same x (or y) as the input pin it feeds; the link becomes a short straight trace. Rotate/mirror the part or reassign equivalent pins (W21) until the pin rows face each other in order |
 | P18 | **Count before routing.** Before the placement review, compute the number of ratsnest crossings between two-pin signal nets and the total straight-line length with `scripts/pcb_ratsnest.py` (`--prefix` to limit nets, `--max 0` fails on any crossing), and report them for each placement candidate. Target: 0 signal crossings in repeated-channel areas. If crossings remain, decide whether the cause is placement or pin assignment, and fix pin assignment first (W21) |
 | P19 | **Small moves for corridors are allowed after placement.** If routing would otherwise cross to the GND-plane side, moving decoupling caps or headers 0.5–2 mm, or rotating a connector 180° so its pin order matches the pins it connects to (W21), often opens a same-side corridor. These change placement: show the user the move and the gain (W16 numbers) and get their OK |
+| P20 | **Group each functional block, then place the block where its connections are shortest.** Keep all parts of one block (e.g. charger + LDO + switch + battery connector; amp + its connector) together so the wiring inside the block is short. Then put the whole block where its links to the rest of the circuit and to its own connectors/controls are shortest. Being next to the MCU pins is not required; it is only the result when that is where the links are shortest |
+| P21 | **Place controls (switches, buttons) where they are easy to operate and wiring stays short.** They do not have to sit on the board edge; inside the board is fine if other parts do not block the finger or the case opening. Confirm the actuator direction from the datasheet |
+| P22 | **Include mounting height in clearance checks.** A module soldered on pin headers stands 2–3 mm off the board (more with sockets). Add that stand-off when checking connector/plug clearance (e.g. a USB plug under a board overhang), part heights against the case, and 3D-view collisions |
 
 ## Trace-width calculation
 
@@ -146,7 +149,7 @@ Research material: `references/pcb-artwork-research.md` (app notes, open-source 
 ## Notes
 
 - Place parts of the same type in the same orientation (easier assembly and inspection).
-- Put series resistors and filters (USB 22–33 Ω, UART TX series R) close to the pin of the chip that drives the signal.
+- Series resistors and filters (USB 22–33 Ω, UART TX series R, I2S clock series R): usually close to the pin of the chip that drives the signal, but there is no fixed rule. Choose per case (e.g. a position that removes a crossing is fine).
 - Test points on every power rail, where a probe can reach (exposed pad ≥ 1 mm diameter). Put a GND measurement point next to signal test points (`design-checklist.md` D10).
 - For parts with an exposed pad (EP) and for regulators and drivers that get hot, put thermal vias in the EP as the datasheet recommends and connect a wide GND copper area (`design-checklist.md` D14).
 - Minimum spacing between parts (courtyard) is about 0.25 mm (IPC-7351 B level). Leave more room for a soldering iron around hand-soldered parts.
