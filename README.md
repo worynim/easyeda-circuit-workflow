@@ -16,13 +16,15 @@ skills/easyeda-circuit-workflow/
     high-speed-rules.md         4층 스택업, 고속 신호(기준면·리턴 경로·임피던스·종단·스텁), 차동 쌍(길이 맞춤·간격·비아), 인터페이스별 대표값
     pcb-artwork-research.md     반도체 회사 앱노트·유명 보드·실크 관례 조사 (출처 포함)
     api-pitfalls.md             EasyEDA API를 쓰며 막혔던 점과 우회법
-    part-selection.md           부품 선정 규칙: JLCPCB 재고 → Basic → Preferred → 가격
-    design-checklist.md         회로 검토 체크리스트 D1–D15 (디커플링, 풀업, 스트래핑, 풋프린트, 발열, 시험용 패드 등)
+    part-selection.md           부품 선정 규칙: JLCPCB 재고 → Basic → Preferred → 가격, 수명 상태, 디레이팅
+    design-checklist.md         회로 검토 체크리스트 D1–D16 (디커플링, 풀업, 스트래핑, 풋프린트, 발열, 시험용 패드, 디레이팅 등)
+    bring-up.md                 첫 전원 인가 절차 (기대값 표, 육안 → 무전원 저항 → 전류 제한 → 레일·리셋·클럭 → 인터페이스, 리플 측정)
   scripts/
     eda_exec.py                 브리지로 EasyEDA에 JS 실행
     sch_erc.py, sch_layout_check.py   회로도 ERC, 배치 규칙 검사
     easyeda_to_spice.py         EasyEDA 넷리스트 → SPICE (ngspice 실행)
     trace_width.py              IPC-2221 선폭 계산
+    design_calc.py              설계 계산 (크리스털 부하 C, LDO 발열, 분압, LED 저항, 벅 인덕터, 디레이팅)
     pcb_drc.py, pcb_snap.py     PCB DRC (위반 있으면 종료 코드 1), 층별 스냅샷
     sch_snap.py                 회로도·PCB 영역 확대 스냅샷 (화면 제어 도구 없이)
     export_fab.py               Gerber/BOM/좌표 파일 출력

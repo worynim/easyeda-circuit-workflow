@@ -8,7 +8,9 @@ Rules set by the user. Part data changes, so **search each time**; do not downlo
 2. When there are several candidates, choose in the order **Basic → Preferred Extended → Extended**.
 3. With equal specs, choose **the cheaper one**.
 4. **Put the chosen part's LCSC number (C number) in the schematic part properties.** After placing or editing a part, read back that the property is still there (`api-pitfalls.md`).
-5. Hand-soldered modules (MCU dev boards, charger/power modules, sensor breakouts, etc.) are exempt from these rules; write "module, bought separately" in the report.
+5. **Check the lifecycle status** of every IC and special part on the JLCPCB/LCSC or manufacturer page. Do not use parts marked NRND (not recommended for new designs), "last time buy" or obsolete in a new design. For main ICs, prefer a part whose footprint and pinout other vendors also make (common regulators, MOSFETs, op-amps in standard pinouts), and say in the report which parts have a single source.
+6. **Apply derating** (section below) to voltage, power and current ratings.
+7. Hand-soldered modules (MCU dev boards, charger/power modules, sensor breakouts, etc.) are exempt from these rules; write "module, bought separately" in the report.
 
 Basis: in JLCPCB assembly, Basic parts are preloaded on the machines and cost nothing extra. Extended parts need an operator to load a feeder, so a **$3 loading fee per part type** applies. Preferred Extended has the loading fee waived in Economic assembly. Amounts change, so recheck on the order page.
 
@@ -33,6 +35,20 @@ python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resista
 - **Match channel counts between chained parts.** When a source drives a driver (shift register bits → driver array channels, expander port → buffer), prefer parts whose widths match (e.g. 8 bits ↔ 8 channels) so one block ends at a chip boundary. Mismatched widths (e.g. 8 ↔ 7) split a block across chips and cause long, crossing traces. If the matching part is not Basic, compare the loading fee against the simpler layout and report the trade-off.
 - For connectors, look first at standard items whose mates (cables, mating connectors) are easy to get (JST PH/XH, 2.54 mm headers, 16-pin USB-C for power).
 
+## Derating
+
+Run a part below its rating so it lasts and survives tolerances and surges. Default limits (fraction of the datasheet rating at the operating temperature). They are conservative starting points taken from NASA PD-ED-1201 and common practice; if the user or the product has its own rule, that wins.
+
+| Part / quantity | Use at most |
+|---|---|
+| Capacitor applied voltage (ceramic, electrolytic) | 60% (ceramics also lose capacitance with DC bias, so 2× rating is the usual choice) |
+| Resistor power | 60% |
+| Semiconductor power (transistor, diode, regulator, driver) | 50% |
+| Semiconductor voltage (MOSFET VDS, diode VR, TVS standoff vs. rail) | 75% |
+| Current through connectors, fuses, inductors, regulators | 80% (inductor: also peak current ≤ Isat with 30–40% margin) |
+
+Check with `python3 scripts/design_calc.py derate --kind <kind> --actual <value> --rated <value>`. Write the parts that exceed a limit, and why it is acceptable, in the report.
+
 ## Notes
 
 - Use values you can buy: E24 first for resistors, E12 for capacitors. Common R and C values are mostly in the JLC Basic list, so following the rules above usually takes care of this.
@@ -43,4 +59,5 @@ python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resista
 
 - JLCPCB PCBA FAQ (Basic/Extended/Preferred): https://jlcpcb.com/help/article/pcb-assembly-faqs
 - JLCPCB edge rails and fiducials: https://jlcpcb.com/help/article/how-to-add-edge-rails-fiducials-for-pcb-assembly-order
+- NASA PD-ED-1201 (EEE parts derating, referenced through NASA EEE-INST-002)
 - jlcsearch API: https://docs.tscircuit.com/web-apis/jlcsearch-api

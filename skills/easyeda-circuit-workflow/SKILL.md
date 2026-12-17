@@ -24,6 +24,7 @@ Five core principles:
 - For 4+ layers, or when there are high-speed signals or differential pairs (USB High-speed, Ethernet, HDMI, MIPI, fast clocks): `references/high-speed-rules.md`. It has stackup, reference plane, impedance, and length-matching rules.
 - When choosing parts: `references/part-selection.md`
 - When reviewing a circuit: `references/design-checklist.md`
+- When the boards arrive (first power-on): `references/bring-up.md`
 
 Scripts are in this skill's `scripts/`. `scripts/...` in the commands below is **relative to the folder that holds this SKILL.md**. When running from another working folder, prefix the absolute path of the skill folder (e.g. `python3 <skill folder>/scripts/pcb_drc.py`). Scripts find `eda_exec.py` in their own folder, so they can run from anywhere. If the user's project has copies with the same names (`scripts/`, `sim/`), those may be used instead.
 
@@ -41,7 +42,7 @@ Before choosing parts, make one table and one block diagram. For items the user 
 | Item | Example |
 |---|---|
 | Input power | Type (USB, battery, adapter), voltage range |
-| Rails | Voltage and maximum current per rail (including peak load) |
+| Rails (power tree) | Per rail: source, voltage and allowed tolerance, maximum and peak current with margin (start +20%, +10% once measured), ripple budget for sensitive loads, power-on order dependencies (a rail or enable that must come up after another) |
 | Functions/loads | Sensors, outputs, communication, parts people see and touch |
 | Mechanical | Board size limit, connector/button/display positions, mounting holes |
 | Assembly | Hand soldering / JLC assembly, layer count |
@@ -59,7 +60,8 @@ The block diagram shows power flow and signal flow together. This table is the i
    python3 scripts/jlc_part_lookup.py "10k 0402"
    ```
    Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and place it, then read back that the C-number property is still there after placing.
-5. Hand-soldered modules (MCU dev boards, charger modules, etc.) are an exception; say so in the report. Details in `references/part-selection.md`.
+5. Check lifecycle status (no NRND/obsolete parts) and apply derating to voltage, power and current ratings (`design_calc.py derate`).
+6. Hand-soldered modules (MCU dev boards, charger modules, etc.) are an exception; say so in the report. Details in `references/part-selection.md`.
 
 ## 1. Schematic
 
@@ -83,7 +85,11 @@ The block diagram shows power flow and signal flow together. This table is the i
    ```
    For multiple sheets use `--page <number|name>` or `--all-pages`. List sheets and PCBs with `python3 scripts/eda_exec.py --docs`. Other scripts that read schematics or PCBs also accept `--page`, `--pcb`.
 8. Zoom into screenshots and check by eye (save a region with `scripts/sch_snap.py`, or use the zoom of a screen-control tool). Look for overlaps and awkwardness the automatic checks miss. Before writing "no overlaps", read every piece of text one by one.
-9. Go through the **circuit checklist** (`references/design-checklist.md`). After the D1–D15 rule checks (including footprint cross-check, thermal calculation, and test pads), re-read the netlist for a meaning review (TX/RX, pin functions, logic levels).
+9. Go through the **circuit checklist** (`references/design-checklist.md`). After the D1–D16 rule checks (including footprint cross-check, thermal calculation, and test pads), re-read the netlist for a meaning review (TX/RX, pin functions, logic levels).
+   Calculate part values with the script and paste its output line as the schematic comment (D7, D14):
+   ```bash
+   python3 scripts/design_calc.py led --vs 3.3 --vf 2.0 --i 0.005      # also: crystal, ldo, divider, buck, derate
+   ```
 
 **Edit incrementally.** To fix a schematic or PCB, change only what needs changing (move, relabel, replace that part). Never wipe and redraw the whole sheet or board.
 
@@ -171,6 +177,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    ```bash
    python3 scripts/export_fab.py <name> -o fab
    ```
+10. Write the **bring-up expected-value table** (rail resistance, rail voltage range, idle current and supply current limit, reset/boot levels, test points) now, while the design is fresh. When the boards arrive, follow the bench order in `references/bring-up.md`.
 
 ## 4. Records and report
 
@@ -182,8 +189,9 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
   - W16 numbers: GND side, its non-GND copper length, GND fill pieces per layer, signal via count
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
   - If there are high-speed signals: layer count and reason, stackup name and layer roles, high-speed net table (net·pair / target impedance / layer / width·spacing / length·mismatch / via count), `pcb_hs_check.py` results and "not evaluated" items (`high-speed-rules.md` section 7)
-  - Circuit checklist D1–D15 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
+  - Circuit checklist D1–D16 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
   - Files generated
+  - Bring-up expected-value table (`bring-up.md`)
   - What a person had to help with by hand
   - What the user must decide
 - When one message asks several sets of questions, number them in one scheme (1, 2, 3 / 1-a, 1-b). Do not mix labels such as "card A/B" with "(a)(b)": a reply like "A" then becomes ambiguous.
