@@ -138,7 +138,8 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    - **Write the W16 numbers in the route plan for each candidate**: non-GND copper on the GND side, GND fill pieces per layer, signal vias. If a small part move or connector rotation would keep a route on the signal side, propose it to the user (P19).
    - High-current switch areas use copper fills (W30). Load outputs are sized by load current and go out with one 45° diagonal (W31).
    - Antenna end: full keepout (pour, traces, vias) on every copper layer to the board edge (P7).
-   - Make bypass/bulk caps pass in the order "power trace → C → power pin". This order is set by placement, so put the C between the supply side and the power pin (W24, P9).
+   - Make bypass/bulk caps pass in the order "power trace → C → power pin"; a C on a side stub does not count. This order is set by placement, so put the C between the supply side and the power pin (W24, P9). After routing, check every power-rail cap (in-path or stub).
+   - Distribute power in branches from the source or bulk C instead of one long chain (W32). One C per N loads → feed line to each C + local line from the C to its N loads (W33). Draw rings as arcs (W34). Power widths: sum loads that run at the same time and widen beyond the minimum when there is room (trace-width procedure).
    - Keep one GND and do not split it. Separate analog and digital by placement (W5).
    - GND stitching vias: beside signal vias that change layers, beside long traces, and in a grid in empty areas.
    - After rebuilding fills, remove floating copper islands and pieces that touch at only one point (W28).
