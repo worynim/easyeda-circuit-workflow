@@ -8,6 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 
+import design_calc as calc  # noqa: E402
 import easyeda_to_spice as spice  # noqa: E402
 import pcb_ratsnest as rat  # noqa: E402
 import pcb_route_check as route  # noqa: E402
@@ -169,6 +170,37 @@ class Ratsnest(unittest.TestCase):
             self.assertTrue(rat.is_power(n), n)
         for n in ("M1_A", "SR_CLK", "SDA", "EXP_IO5"):
             self.assertFalse(rat.is_power(n), n)
+
+
+class DesignCalc(unittest.TestCase):
+    def test_num(self):
+        for t, want in [("10k", 1e4), ("4k7", 4700), ("2M2", 2.2e6), ("500k", 5e5), ("4.7u", 4.7e-6), ("1.5", 1.5)]:
+            self.assertAlmostEqual(calc.num(t), want, msg=t)
+
+    def test_crystal(self):
+        self.assertAlmostEqual(calc.crystal_caps(12, 3), 18.0)
+
+    def test_ldo(self):
+        p = calc.ldo_power(5, 3.3, 0.3)
+        self.assertAlmostEqual(p, 0.51)
+        self.assertAlmostEqual(calc.junction_temp(40, p, 100), 91.0)
+
+    def test_divider_led(self):
+        vout, i, _, _ = calc.divider(4.2, 100e3, 100e3)
+        self.assertAlmostEqual(vout, 2.1)
+        self.assertAlmostEqual(i, 21e-6)
+        r, _ = calc.led_resistor(3.3, 2.0, 0.005)
+        self.assertAlmostEqual(r, 260.0)
+
+    def test_buck(self):
+        duty, di, l, ipk = calc.buck_inductor(12, 5, 1, 500e3)
+        self.assertAlmostEqual(duty, 5 / 12)
+        self.assertAlmostEqual(l, 7 * (5 / 12) / (500e3 * 0.3))
+        self.assertAlmostEqual(ipk, 1.15)
+
+    def test_derate_exit(self):
+        self.assertEqual(calc.main(["derate", "--kind", "cap-voltage", "--actual", "5", "--rated", "10"]), 0)
+        self.assertEqual(calc.main(["derate", "--kind", "cap-voltage", "--actual", "5", "--rated", "6.3"]), 1)
 
 
 if __name__ == "__main__":

@@ -79,5 +79,5 @@ Coordinate units (EasyEDA Pro): 1 schematic unit = 10 mil, y is + upward. The A4
 6. Name the main nets and fix the positions of auto-placed labels.
 7. Make Designator/Value uniformly right (below).
 8. ERC → `sch_layout_check.py` → zoomed screenshot check.
-9. Go through `design-checklist.md` (D1–D15 + meaning review).
+9. Go through `design-checklist.md` (D1–D16 + meaning review).
 10. Check that every placement note (L16) is in place.
