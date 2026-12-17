@@ -16,6 +16,10 @@ For **boards with 4+ layers, high-speed signals (USB High-speed, Ethernet, fast 
 | Repeated identical ICs (shift registers, driver arrays) scattered over several board edges or mixed rotations, so the ratsnest loops and crosses | P16, P17 |
 | Treating the schematic as fixed and trying to untangle pin-order crossings only by rotating parts or adding vias | W21, P18 |
 | A bypass C hung as a branch behind the power pin (power trace → pin → C) | W24, P9 |
+| A decoupling/bulk C hung on a short side stub off the supply trace (supply → T → C, supply continues to the load without entering the C) | W24 |
+| One long supply trace chained from load to load, so every load's current adds up on the shared segments | W32 |
+| One cap per N loads in the schematic, but the supply routed as one continuous line past all loads with the caps hanging off it | W33 |
+| Input-rail width computed from the charger current only, forgetting the system load that runs at the same time | Trace-width procedure step 1 |
 | Signals scattered over both sides, fragmenting the opposite-side GND plane | W16 |
 | Fixing "bottom = GND" in advance instead of choosing the side with fewer signals; splitting long buses over both layers | W16, W29 |
 | Route plan and report without the W16 numbers, so a fragmented GND side goes unnoticed | W16 |
@@ -78,13 +82,14 @@ Minimum width for outer layer 1 oz, ΔT 10 °C: 0.5 A → 0.12 mm, 1 A → 0.30 
 - Shortcut formulas like "10 mil per 1 A" do not match the IPC-2221 calculation (0.30 mm for 1 A). Do not use them.
 
 **Procedure**
-1. Find the expected maximum current for each net. Use simulation values, part datasheets (maximum supply current, motor stall current, radio transmit peak), and connector ratings.
+1. Find the expected maximum current for each net. Use simulation values, part datasheets (maximum supply current, motor stall current, radio transmit peak), and connector ratings. **Add up everything that can run at the same time**: e.g. a USB/charger input rail carries the charge current **plus** the system load while the device runs during charging.
 2. Compute the width.
    ```
    python3 scripts/trace_width.py <A> --kind signal|power [--margin 1] [--dt 20]
    ```
 3. Put the per-net table (net / expected current / margin / IPC width / floor / applied width) in the report.
 4. If power can pass to another board through a connector, add that current into the calculation.
+5. The calculated width is a **minimum**. If there is room, make power traces wider than the minimum; do not shrink a power trace to the floor just because the calculation allows it.
 
 ## Routing rules
 
@@ -113,7 +118,7 @@ Minimum width for outer layer 1 oz, ΔT 10 °C: 0.5 A → 0.12 mm, 1 A → 0.30 
 | W21 | **Decide routing topology at the placement stage, and change the schematic to fit the placement.** For each net, look at the physical pin order and pick corridors that do not cross. **Pins that are functionally interchangeable** — channels of a driver array, outputs of a shift register (bit order), gates of a buffer, connector pins, MCU GPIOs — are reassigned in the schematic to match the physical pin order so connections do not cross; do not keep a fixed schematic and untangle with rotations or vias. When changing MCU pins, check strapping/boot pins, pins with on-board LEDs, and ADC/PWM capability in the datasheet. Confirm schematic → ERC → PCB apply → 0 net differences, and report every firmware consequence (pin numbers, bit order, motor/coil direction) for the user to confirm | With a topologically blocked placement, any routing cuts the other side; a pin swap often removes dozens of vias |
 | W22 | No vias either under the body of a module that sits flat on the board | They may touch pads or copper on the module's underside |
 | W23 | **The shortest possible path is the default for signal traces.** Use detours only for reasons such as clearance, GND plane protection (W16), or noise separation (W19), and write the reason in the report. Consider **short inner corridors first (under module/socket parts, between pins per W13)**, and edge detours after that. Compute and compare **total trace length, signal via count, and opposite-side copper length** among candidates. Merge same-net exits from one pad into one | Less length and fewer vias reduce noise, resistance, and manufacturing defect risk alike |
-| W24 | **Put bypass/bulk caps in the middle of the power path**: enter through the C in the order power trace → C pad → part power pin. This order is set **by placement** more than routing (P9). Do not route the power trace to the power pin first and hang the C behind it as a branch (power trace → power pin → C) | The C supplies transient current and filters noise right before the power pin |
+| W24 | **Put bypass/bulk caps in the middle of the power path**: enter through the C in the order power trace → C pad → part power pin. This order is set **by placement** more than routing (P9). Do not route the power trace to the power pin first and hang the C behind it as a branch (power trace → power pin → C). **A C on a side stub is also wrong** (supply → T-branch → C while the supply continues to the load): the supply must enter one C pad and leave from that same pad toward the load. Check every power-rail cap after routing: list cap, rail, "in-path / stub", stub length, C→pin path length | The C supplies transient current and filters noise right before the power pin |
 | W25 | For switching regulators, make **the high-current loop (hot loop) input C – switch – diode/high side – input C as small as possible**. Follow the datasheet layout example as is, and keep the feedback trace away from the inductor and switching node | The switching node is the largest noise source (TI SLVA959) |
 | W26 | Route USB D+/D− **paired side by side at equal length** (differential pair) and short, without crossing vias or gaps in the GND plane. Full-speed (12 Mbps) is forgiving, but keep it as a habit. High-speed (480 Mbps) and above and other differential interfaces: `high-speed-rules.md` DP1–DP9 | Differential signal quality. From high-speed (480 Mbps), 90 Ω impedance control is needed |
 | W27 | Use thermal relief on GND pads that will be hand-soldered, and solid connections on high-current pads | Soldering heat spread vs current path |
@@ -121,6 +126,9 @@ Minimum width for outer layer 1 oz, ΔT 10 °C: 0.5 A → 0.12 mm, 1 A → 0.30 
 | W29 | **Long buses (several parallel signals between part rows) stay on one side.** Run them outside the part rows, along the board edge on the signal side, rather than splitting them over both layers. This is the W16 exception to W23's "shortest path": compare the edge corridor with the shorter two-layer route by the W16 numbers and pick the one with the smaller GND-side copper | A bus split over both layers cuts the GND side into strips |
 | W30 | **High-current switch areas (MOSFET, fuse, input protection) use copper fills** (`pcb_PrimitiveFill`) on one side instead of traces and vias. Keep the fill short and wide, and size it by W3 | Lower resistance and inductance with no layer change |
 | W31 | **Load outputs (coils, motors, LEDs, relays) are sized by load current (W3)**, so they are usually wider than the signal floor, and go to the connector with a single 45° diagonal where possible | Less voltage drop and fewer bends on the highest-current signal traces |
+| W32 | **Distribute power in branches, not one long chain.** From the source (or its bulk C), run separate branches to load groups so each load's current flows on its own branch and currents do not add up on one shared segment. Use a bulk C pad as the distribution point where the branches split (W24). Report the branch topology per rail and the largest current on any shared segment | Less voltage drop and less coupling of one load's current spikes into the others |
+| W33 | **Grouped decoupling: feed line + local line.** When the schematic gives one C per group of N loads (e.g. 1 C per 4 LEDs in a ring or strip), route a feed line to each group's C and a separate local line from that C to its N loads, so each group's C sits in series on that group's path. On a ring, the feed and local lines can be two concentric arcs at different radii. Do not run one continuous line past all loads with the caps hanging off it | Each group draws its transient current through its own C; the feed line carries only the averaged current |
+| W34 | **Draw circular paths as arcs.** On round boards and ring layouts, draw rings (supply rings, LED chains around a circle) as arcs at a fixed radius instead of many short straight segments. Scripts that read the board must handle arc segments | Even spacing to the ring parts, fewer vertices, cleaner clearance |
 
 ## Silkscreen rules
 
