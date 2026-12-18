@@ -5,7 +5,7 @@ description: Workflow for drawing schematics in EasyEDA Pro, selecting parts (JL
 
 # EasyEDA circuit design workflow
 
-The work order, base rules, and industry conventions to use for any board. The goal is not only **correct connections** but **a design a person can read at a glance, with numbers that have a basis**. The rules come from feedback repeated while people reviewed AI designs, and from semiconductor-vendor and PCB-fab guides. The core of this skill is to follow these rules from the start and cut down trial and error.
+The work order, base rules, and industry conventions for general boards (see "Scope and limits"). The goal is not only **correct connections** but **a design a person can read at a glance, with numbers that have a basis**. The rules come from feedback repeated while people reviewed AI designs, and from semiconductor-vendor and PCB-fab guides. The core of this skill is to follow these rules from the start and cut down trial and error.
 
 Reports to the user are written in Korean.
 
@@ -28,6 +28,20 @@ Five core principles:
 
 Scripts are in this skill's `scripts/`. `scripts/...` in the commands below is **relative to the folder that holds this SKILL.md**. When running from another working folder, prefix the absolute path of the skill folder (e.g. `python3 <skill folder>/scripts/pcb_drc.py`). Scripts find `eda_exec.py` in their own folder, so they can run from anywhere. If the user's project has copies with the same names (`scripts/`, `sim/`), those may be used instead.
 
+## Scope and limits
+
+Fits well: EasyEDA Pro, JLCPCB fabrication and assembly, low-voltage (roughly ≤ 60 V DC) digital and mixed-signal boards, 2 and 4 layers, differential pairs up to USB 2.0 / Ethernet (100M/1G), boards that carry modules (ESP32, etc.).
+
+**Specialist areas** — the rules here are not enough; the datasheet, the vendor's layout guide, the applicable standard and a specialist review come first:
+- Mains (AC-connected) power, high voltage, isolation (creepage/clearance)
+- RF transmit circuits and antenna matching (placing an existing module's antenna by its guide is fine)
+- Precision measurement, low-noise analog (µV-level signals, high-resolution ADCs)
+- High power: roughly ≥ 5 A or tens of watts, motor drivers beyond small ones, designing a switching regulator's power stage from discrete parts
+- Safety or EMC certification, medical, automotive or other regulated products
+- High-speed memory and serial buses (DDR, PCIe, HDMI 2.x, multi-gigabit SerDes)
+
+In step 0.3, check every requirement against this list and write the result ("specialist area: none" or which ones). If any apply: tell the user before going on, apply the vendor's guide on top of these rules, record the items these rules do not cover as **not evaluated** in the report, and do not call the design done on these rules alone. Recommend a specialist review for that part.
+
 ## 0. Check the connection
 
 ```bash
@@ -47,6 +61,7 @@ Before choosing parts, make one table and one block diagram. For items the user 
 | Mechanical | Board size limit, connector/button/display positions, mounting holes |
 | Assembly | Hand soldering / JLC assembly, layer count |
 | High-speed signals | List of high-speed nets (interface, target impedance, length-mismatch limit), differential pairs. Judge by edge rate (`high-speed-rules.md` H1) |
+| Specialist areas | None, or which items of "Scope and limits" apply (mains, high voltage, RF transmit, precision analog, high power, certification, DDR/PCIe…) |
 
 The block diagram shows power flow and signal flow together. This table is the input to D11 (power budget), D14 (thermal), the trace-width calculation, and the layer-count decision (M1).
 
@@ -198,6 +213,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
   - Circuit checklist D1–D16 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
   - Files generated: the revision folder and its `manifest.json` (SHA-256 per file), and the `export_fab.py` check result
   - Bring-up expected-value table (`bring-up.md`)
+  - Specialist areas found in step 0.3 and what stayed not evaluated because of them
   - What a person had to help with by hand
   - What the user must decide
 - When one message asks several sets of questions, number them in one scheme (1, 2, 3 / 1-a, 1-b). Do not mix labels such as "card A/B" with "(a)(b)": a reply like "A" then becomes ambiguous.
