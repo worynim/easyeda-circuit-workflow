@@ -11,15 +11,14 @@ permissions:
 jobs:
   offline-tests:
     runs-on: ubuntu-latest
+    # Official Python images instead of setup-python: older versions (3.9) are not built for the newest runner image
+    container: python:${{ matrix.python }}-slim
     strategy:
       fail-fast: false
       matrix:
         python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - name: Compile all scripts
         run: python -m compileall -q skills/easyeda-circuit-workflow/scripts tools
       - name: Skill tests (no EasyEDA needed)
