@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimum PCB track width per IPC-2221.
+"""Minimum PCB track width per IPC-2221 (W3), voltage drop, and vias per layer change (W7).
 
 I = k · ΔT^0.44 · A^0.725  (I: A, ΔT: °C, A: mil², k = 0.048 outer / 0.024 inner)
 width[mil] = A / (copper thickness[oz] × 1.378 mil/oz)

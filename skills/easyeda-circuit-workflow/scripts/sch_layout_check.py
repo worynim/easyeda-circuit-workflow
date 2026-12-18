@@ -10,7 +10,7 @@ Usage:
   python3 scripts/sch_layout_check.py --title-block 458,15,1160,191   # give the title block position directly
 
 Checks: title block/frame margin (L6), wire length and bends (L4), density (L7),
-same-net port height alignment (L5), label position (L10), 5-unit grid (L8), power/GND port direction (R3), 4-way junctions (R8),
+same-net port height alignment (L5), label position (L10), 5-unit grid (L8), power/GND port direction (R3), 4-way junctions (L9),
 wires passing over part symbols (L12), mergeable straight segments and wires with floating ends (L15).
 Coordinate unit 1 = 10 mil. y is + upward.
 The title block is assumed to sit at the same size in the sheet's bottom-right corner regardless of sheet size, and is

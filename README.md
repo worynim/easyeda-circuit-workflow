@@ -36,6 +36,7 @@ skills/easyeda-circuit-workflow/
     api-pitfalls.md             EasyEDA API를 쓰며 막혔던 점과 우회법
     part-selection.md           부품 선정 규칙: 전기적 적합성(기능·디레이팅·수명·풋프린트) 먼저, 그다음 JLCPCB 재고 → Basic → Preferred → 총비용
     design-checklist.md         회로 검토 체크리스트 D1–D16 (디커플링, 풀업, 스트래핑, 풋프린트, 발열, 시험용 패드, 디레이팅 등)
+    rule-index.md               규칙 추적표 (자동 생성): 규칙 ID → 문서, 검사 스크립트(RC-/HS-/PL-/SL- 접두사), 테스트, 사람 확인 여부
     bring-up.md                 첫 전원 인가 절차 (기대값 표, 육안 → 무전원 저항 → 전류 제한 → 레일·리셋·클럭 → 인터페이스, 리플 측정)
   scripts/
     eda_exec.py                 브리지로 EasyEDA에 JS 실행

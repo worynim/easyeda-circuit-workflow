@@ -10,7 +10,7 @@ Usage:
 Pairs are collected in the order ① EasyEDA differential pair definitions (pcb_Drc.getAllDifferentialPairs) ② --pairs P:N ③ --auto-pairs.
 --nets are non-differential high-speed nets (clocks, SPI/SDIO, RMII, etc.). Pair checks (A–C) are skipped; only D–H apply.
 
-Checks:
+Checks (printed as HS-A … HS-H so they do not read as rule IDs; JSON keys stay A … H):
   A pair skew   P and N routed length differ by more than --skew-mm (DP3). Via length is not included
   B pair vias     P and N via counts differ, or one trace has more than --max-vias vias (DP5)
   C coupling        length where P and N do not run together (same layer, parallel, overlapping) exceeds --uncoupled-mm,
@@ -390,7 +390,7 @@ def main():
                 state = "PASS" if not issues[k] else "FAIL"
                 if k in skipped and not issues[k]:
                     state = "SKIP"
-            print(f"{k} {name:<12} {state} ({len(issues[k])})")
+            print(f"HS-{k} {name:<12} {state} ({len(issues[k])})")
             for i in issues[k][:20] + skipped.get(k, []):
                 print(f"    - {i}")
             if len(issues[k]) > 20:

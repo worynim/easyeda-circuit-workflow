@@ -24,11 +24,13 @@ Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom / 15–44 inner 1–
 - keepouts: same side under parts whose body sits on the board (W14), in front of antennas, etc. The pad entry section within pad_entry_mm of a pad center is allowed.
   With "vias": true, no vias either in that zone (W22).
 - Use trace widths decided with trace_width.py.
-- Layers: a route on a layer that is not copper, or that the PCB does not have (dump copperLayers), is a failure (L).
+- Layers: a route on a layer that is not copper, or that the PCB does not have (dump copperLayers), is a failure (PL-L).
   pcb_route_apply.py erases top, bottom and every inner layer the plan draws on, so plan inner-layer routes here too,
   or it stops when the board already has inner traces in the erase scope.
 
-Checks: all of pcb_route_check.py A–J (angle, floating ends, bends, SMD entry/exit, clearance, via-pad, outline) + keepouts (K) + layers (L).
+Checks: all of pcb_route_check.py A–J (angle, floating ends, bends, SMD entry/exit, clearance, via-pad, outline) + keepouts (PL-K) + layers (PL-L).
+  K keepout  a trace or via inside a keepout zone (W14, W22)
+  L layers   a route on a non-copper layer or a layer this PCB does not have
 Exit code: 0 if no problems, 1 otherwise. pcb_route_apply.py applies only if fails in the result file is empty.
 """
 import argparse
@@ -209,7 +211,7 @@ def plan_route(plan, dump, with_existing=False):
     issues = rc.check(d, opts)
     issues["K"] = keepout_issues(d, plan, r)
     issues["L"] = layer_issues(plan, dump)
-    fails = [f"{k} {msg}" for k, msgs in issues.items() for msg in msgs]
+    fails = [f"{'PL' if k in ('K', 'L') else 'RC'}-{k} {msg}" for k, msgs in issues.items() for msg in msgs]
     out = {"tracks": [{"net": l["net"], "layer": l["layer"], "a": l["a"], "b": l["b"], "w": l["w"]}
                       for l in d["lines"] if not l.get("existing")],
            "vias": [{"net": v["net"], "x": v["x"], "y": v["y"], "d": round(v["d"], 2), "h": round(v.get("h") or v["d"] / 2, 2)}

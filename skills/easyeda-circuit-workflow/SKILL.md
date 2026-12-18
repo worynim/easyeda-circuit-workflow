@@ -25,6 +25,7 @@ Five core principles:
 - When choosing parts: `references/part-selection.md`
 - When reviewing a circuit: `references/design-checklist.md`
 - When the boards arrive (first power-on): `references/bring-up.md`
+- Which rules a script checks and which a person must check: `references/rule-index.md` (generated). Check IDs carry a script prefix (RC-, HS-, PL-, SL-) so they never read as rule IDs
 
 Scripts are in this skill's `scripts/`. `scripts/...` in the commands below is **relative to the folder that holds this SKILL.md**. When running from another working folder, prefix the absolute path of the skill folder (e.g. `python3 <skill folder>/scripts/pcb_drc.py`). Scripts find `eda_exec.py` in their own folder, so they can run from anywhere. If the user's project has copies with the same names (`scripts/`, `sim/`), those may be used instead.
 
@@ -177,10 +178,10 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    ```
 7. Run the routing check and DRC. Judge connections and opens from these results, not from screenshots.
    ```bash
-   python3 scripts/pcb_route_check.py   # A–K: angles, floating ends/vias, split straight lines, acute bends/T-branches, SMD entry/exit, clearance, via-pad, outline, floating copper + opposite-side copper length
+   python3 scripts/pcb_route_check.py   # RC-A–RC-K: angles, floating ends/vias, split straight lines, acute bends/T-branches, SMD entry/exit, clearance, via-pad, outline, floating copper + opposite-side copper length
    python3 scripts/pcb_drc_rules.py --layers 2 --save review/drc_rules.json   # first: are the rules themselves tight enough?
    python3 scripts/pcb_drc.py           # save + list of DRC violations
-   python3 scripts/pcb_hs_check.py --profile usb2   # when there are high-speed/differential nets: pair length mismatch, vias, coupling, reference plane, return vias, spacing, stubs, outline (A–H)
+   python3 scripts/pcb_hs_check.py --profile usb2   # when there are high-speed/differential nets: pair length mismatch, vias, coupling, reference plane, return vias, spacing, stubs, outline (HS-A–HS-H)
    ```
    **Audit the rules before trusting DRC**: 0 violations against loose rules proves nothing. `pcb_drc_rules.py` reads the current rule configuration and compares the loosest clearance, track width, via and board-edge values with the fab minimum (FAIL) and this skill's targets (WARN); kinds it cannot read are NOT EVALUATED, never a pass. Fix FAIL rules (Design → Design Rules) before running DRC, and report WARN and NOT EVALUATED items with the DRC result. With differential pairs or impedance nets, also confirm their net-class rules (width, gap) match the impedance calculator.
    Confirm 0 DRC violations. If exceptions remain, write down the cause and ask the user how to handle them.
@@ -217,4 +218,5 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
   - What a person had to help with by hand
   - What the user must decide
 - When one message asks several sets of questions, number them in one scheme (1, 2, 3 / 1-a, 1-b). Do not mix labels such as "card A/B" with "(a)(b)": a reply like "A" then becomes ambiguous.
-- Generalize new feedback from the user into **a rule that works for any board**, not a story about a specific board, and add it to this skill's `references/`. Do not put board names, part numbers, or coordinates in rules.
+- Rules marked **manual** in `references/rule-index.md` are not checked by any script: confirm them yourself and report each as pass / not applicable / not evaluated.
+- Generalize new feedback from the user into **a rule that works for any board**, not a story about a specific board, and add it to this skill's `references/`. Do not put board names, part numbers, or coordinates in rules. Give a new rule the next free ID of its table, never reuse an ID, and in the repository run `python3 tools/rule_index.py` to regenerate `references/rule-index.md`.

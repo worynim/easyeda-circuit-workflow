@@ -108,7 +108,7 @@ python3 scripts/pcb_hs_check.py --auto-pairs --profile eth100 --nets RMII_REF_CL
 
 - Layer count and reason (M1), stackup name and layer build (L1–L4 roles)
 - High-speed net table: net·pair / interface / target impedance / layer / width·spacing / length / mismatch / via count / check result
-- `pcb_hs_check.py` A–H PASS/FAIL table and "not evaluated" items
+- `pcb_hs_check.py` HS-A–HS-H PASS/FAIL table and "not evaluated" items
 
 ## Sources
 
