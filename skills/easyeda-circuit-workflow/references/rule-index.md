@@ -65,7 +65,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | L17 | schematic-rules.md | Pair differential nets by name: <name>_P / <name>_N (for USB, USB_DP/USB_DN or D+/D−).… | manual |  |  |  |
 | M1 | high-speed-rules.md | Criteria for choosing 4 layers: start with 4 layers if any of the following applies. ①… | manual |  |  |  |
 | M2 | high-speed-rules.md | Default 4-layer build: L1 signal + parts / L2 GND plane (unbroken) / L3 power fill +… | manual |  |  |  |
-| M3 | high-speed-rules.md | Put no traces on GND plane layers (L2, and L3 when used as GND). Do not split the… | partial |  | pcb_route_check.py | test_checks.py, test_hs.py, test_offline.py |
+| M3 | high-speed-rules.md | Put no traces on GND plane layers (L2, and L3 when used as GND). Do not split the… | partial |  | pcb_route_check.py | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | M4 | high-speed-rules.md | Choose the fab's stackup first, then calculate trace width with that stackup. Even on… | manual |  |  |  |
 | M5 | high-speed-rules.md | Tie outer-layer GND fills densely to L2 GND with vias (pcb-rules.md W18 grid). Keep… | manual |  |  |  |
 | M6 | high-speed-rules.md | Connect decoupling caps pad → short trace → via straight to the plane. The C's power… | manual |  |  |  |
@@ -106,26 +106,26 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | S6 | pcb-rules.md | Tidy the silkscreen last, after routing is finished. Place while checking overlaps… | manual |  |  |  |
 | S7 | pcb-rules.md | Also check whether silk included in a footprint (module name, etc.) overlaps other… | manual |  |  |  |
 | S8 | pcb-rules.md | Polarized parts (diodes, LEDs, electrolytic caps) and IC pin 1 must show a mark (band,… | manual |  |  |  |
-| W1 | pcb-rules.md | Bends are 45° or arcs. No 90° or acute angles. Check both that each segment is… | auto | RC-A, RC-E |  | test_checks.py, test_hs.py, test_offline.py |
+| W1 | pcb-rules.md | Bends are 45° or arcs. No 90° or acute angles. Check both that each segment is… | auto | RC-A, RC-E |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | W2 | pcb-rules.md | Draw power, GND, and important nets first, short and straight. Keep the GND return of… | manual |  |  |  |
 | W3 | pcb-rules.md | Width is set by current (procedure above) | partial |  | trace_width.py | test_offline.py |
-| W4 | pcb-rules.md | Clearance ≥ 0.2 mm (margin over JLC 2-layer minimum 0.1 mm) | auto | RC-H |  | test_checks.py, test_hs.py, test_offline.py |
+| W4 | pcb-rules.md | Clearance ≥ 0.2 mm (margin over JLC 2-layer minimum 0.1 mm) | auto | RC-H |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | W5 | pcb-rules.md | Do not break the GND plane. Keep the return path directly under the signal. Keep one… | manual |  |  |  |
 | W6 | pcb-rules.md | Decoupling caps right next to the IC power pin (within a few mm), short to GND | manual |  |  |  |
 | W7 | pcb-rules.md | Minimize vias. Use several vias on high-current paths: at least 2, and as many as… | partial |  | trace_width.py | test_offline.py |
 | W8 | pcb-rules.md | Enter straight toward the pad center, with the track no wider than the pad | manual |  |  |  |
-| W9 | pcb-rules.md | Copper ≥ 0.3 mm from the board outline | auto | RC-J |  | test_checks.py, test_hs.py, test_offline.py |
+| W9 | pcb-rules.md | Copper ≥ 0.3 mm from the board outline | auto | RC-J |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | W10 | pcb-rules.md | Silk ≥ 0.15 mm from pads, text height ≥ 1.0 mm | manual |  |  |  |
-| W11 | pcb-rules.md | No vias in pads. Via edge to pad edge ≥ 0.25 mm, with a solder mask dam between | auto | RC-I |  | test_checks.py, test_hs.py, test_offline.py |
-| W12 | pcb-rules.md | From SMD pads, go straight along the pad axis (0°/90°) for ≥ 1 mm before the first… | auto | RC-G |  | test_checks.py, test_hs.py, test_offline.py |
+| W11 | pcb-rules.md | No vias in pads. Via edge to pad edge ≥ 0.25 mm, with a solder mask dam between | auto | RC-I |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| W12 | pcb-rules.md | From SMD pads, go straight along the pad axis (0°/90°) for ≥ 1 mm before the first… | auto | RC-G |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | W13 | pcb-rules.md | When passing another net between neighboring pins of the same part, check that… | manual |  |  |  |
 | W14 | pcb-rules.md | No traces on the same side under parts whose body sits on the board (modules, tact… | auto | PL-K |  | test_apply.py, test_checks.py |
 | W15 | pcb-rules.md | Do not use the autorouter's result as is. First decide a route plan (per-net exit… | partial |  | pcb_plan_route.py | test_apply.py, test_checks.py |
-| W16 | pcb-rules.md | 2-layer boards (4+ layers: high-speed-rules.md M2–M7): gather signals on one side and… | partial |  | pcb_route_check.py, pcb_route_compare.py | test_checks.py, test_hs.py, test_offline.py |
+| W16 | pcb-rules.md | 2-layer boards (4+ layers: high-speed-rules.md M2–M7): gather signals on one side and… | partial |  | pcb_route_check.py, pcb_route_compare.py | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | W17 | pcb-rules.md | Signals do not graze past pads; they branch into the pad (T-branch). Exception: a… | manual |  |  |  |
 | W18 | pcb-rules.md | Make return paths with GND stitching vias: ① a GND via within 2 mm of every via where… | partial |  | pcb_plan_route.py | test_apply.py, test_checks.py |
 | W19 | pcb-rules.md | Separate noisy traces from sensitive ones. Between switching nodes, PWM, motor/speaker… | manual |  |  |  |
-| W20 | pcb-rules.md | Do not enter SMD square pads at 45°. Enter straight along the pad axis, then bend.… | auto | RC-F |  | test_checks.py, test_hs.py, test_offline.py |
+| W20 | pcb-rules.md | Do not enter SMD square pads at 45°. Enter straight along the pad axis, then bend.… | auto | RC-F |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | W21 | pcb-rules.md | Decide routing topology at the placement stage, and change the schematic to fit the… | partial |  | pcb_ratsnest.py | test_offline.py |
 | W22 | pcb-rules.md | No vias either under the body of a module that sits flat on the board | auto | PL-K |  | test_apply.py, test_checks.py |
 | W23 | pcb-rules.md | The shortest possible path is the default for signal traces. Use detours only for… | manual |  |  |  |
@@ -133,7 +133,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W25 | pcb-rules.md | For switching regulators, make the high-current loop (hot loop) input C – switch –… | manual |  |  |  |
 | W26 | pcb-rules.md | Route USB D+/D− paired side by side at equal length (differential pair) and short,… | manual |  |  |  |
 | W27 | pcb-rules.md | Use thermal relief on GND pads that will be hand-soldered, and solid connections on… | manual |  |  |  |
-| W28 | pcb-rules.md | Leave no floating copper. After rebuilding fills (pours), delete pieces (islands) that… | auto | RC-K |  | test_checks.py, test_hs.py, test_offline.py |
+| W28 | pcb-rules.md | Leave no floating copper. After rebuilding fills (pours), delete pieces (islands) that… | auto | RC-K |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | W29 | pcb-rules.md | Long buses (several parallel signals between part rows) stay on one side. Run them… | manual |  |  |  |
 | W30 | pcb-rules.md | High-current switch areas (MOSFET, fuse, input protection) use copper fills… | manual |  |  |  |
 | W31 | pcb-rules.md | Load outputs (coils, motors, LEDs, relays) are sized by load current (W3), so they are… | manual |  |  |  |
@@ -147,17 +147,17 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 
 | Check | Script | What it flags | Rules | Tests |
 |---|---|---|---|---|
-| RC-A | pcb_route_check.py | angle | W1 | test_checks.py, test_hs.py, test_offline.py |
-| RC-B | pcb_route_check.py | floating end |  | test_checks.py, test_hs.py, test_offline.py |
-| RC-C | pcb_route_check.py | split straight line |  | test_checks.py, test_hs.py, test_offline.py |
-| RC-D | pcb_route_check.py | via |  | test_checks.py, test_hs.py, test_offline.py |
-| RC-E | pcb_route_check.py | bend | W1 | test_checks.py, test_hs.py, test_offline.py |
-| RC-F | pcb_route_check.py | square pad entry | W20 | test_checks.py, test_hs.py, test_offline.py |
-| RC-G | pcb_route_check.py | SMD exit | W12 | test_checks.py, test_hs.py, test_offline.py |
-| RC-H | pcb_route_check.py | clearance | W4 | test_checks.py, test_hs.py, test_offline.py |
-| RC-I | pcb_route_check.py | via-pad | W11 | test_checks.py, test_hs.py, test_offline.py |
-| RC-J | pcb_route_check.py | outline | W9 | test_checks.py, test_hs.py, test_offline.py |
-| RC-K | pcb_route_check.py | floating copper | W28 | test_checks.py, test_hs.py, test_offline.py |
+| RC-A | pcb_route_check.py | angle | W1 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-B | pcb_route_check.py | floating end |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-C | pcb_route_check.py | split straight line |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-D | pcb_route_check.py | via |  | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-E | pcb_route_check.py | bend | W1 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-F | pcb_route_check.py | square pad entry | W20 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-G | pcb_route_check.py | SMD exit | W12 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-H | pcb_route_check.py | clearance | W4 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-I | pcb_route_check.py | via-pad | W11 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-J | pcb_route_check.py | outline | W9 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
+| RC-K | pcb_route_check.py | floating copper | W28 | test_checks.py, test_hs.py, test_offline.py, test_output.py |
 | HS-A | pcb_hs_check.py | pair skew | DP3 | test_hs.py |
 | HS-B | pcb_hs_check.py | pair vias | DP5 | test_hs.py |
 | HS-C | pcb_hs_check.py | coupling | DP2 | test_hs.py |

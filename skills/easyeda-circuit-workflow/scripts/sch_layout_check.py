@@ -20,6 +20,7 @@ import argparse
 import json
 from collections import Counter
 
+import outcap
 from eda_exec import execute, open_sch_js
 
 # The title block measured on an A4 sheet, (458, 15)-(1160, 191), converted relative to the sheet's bottom-right corner
@@ -228,6 +229,7 @@ def main():
     ap.add_argument("--page", help="sheet number (from 1) or sheet name. Default first sheet")
     ap.add_argument("--all-pages", action="store_true", help="check every sheet in turn")
     ap.add_argument("--title-block", help="title block minX,minY,maxX,maxY (computed from the sheet bbox if omitted)")
+    outcap.add_args(ap)
     a = ap.parse_args()
     if a.all_pages:
         res = execute("return (await eda.dmt_Schematic.getAllSchematicPagesInfo()).length;")
@@ -266,13 +268,15 @@ def main():
     if a.json:
         print(json.dumps(results if a.all_pages else results[0], ensure_ascii=False, indent=2))
     else:
+        lim, cut = outcap.limit_of(a), False
         for r in results:
             if len(results) > 1:
                 print(f"[{r['page']}]")
             print(json.dumps(r["stats"], ensure_ascii=False))
-            for i in r["issues"]:
-                print("  -", i)
+            cut |= outcap.print_items(r["issues"], lim, "  - ")
             print(f"{len(r['issues'])} violation(s)")
+        if cut:
+            outcap.note_saved(outcap.save_full(results, "sch_layout_check"))
     raise SystemExit(1 if total else 0)
 
 

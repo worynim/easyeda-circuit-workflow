@@ -6,6 +6,11 @@ Usage:
   python3 scripts/eda_exec.py -f snippet.js
   python3 scripts/eda_exec.py --docs      # list schematic sheets and PCBs (numbers and names for --page, --pcb)
 
+Output is compact JSON. A result longer than --max-chars (default 3000) is cut: the full result goes to
+.eda_out/eda_exec.json (or --out FILE) and only the head is printed. Return only the fields you need from the JS
+(map to {designator, x, y}, filter by net) instead of whole primitives; use --full only when you need it all.
+  python3 scripts/eda_exec.py --max-chars 8000 '...'   |   --full '...'   |   --out dump.json '...'
+
 Multiple sheets / multiple PCBs: schematic scripts take --page (1-based number or sheet name), and scripts that
 pick a PCB take --pcb (number or name). If omitted, the first one is used.
 """
@@ -73,12 +78,44 @@ def execute(code, port=None, timeout=120):
         return json.loads(e.read() or b"{}") | {"http_status": e.code}
 
 
-if __name__ == "__main__":
-    args = sys.argv[1:]
-    if not args:
+def _emit(obj, max_chars=3000, out=None):
+    """Print obj as compact JSON; if it is long, save it whole and print only the head."""
+    text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    if out or (max_chars and len(text) > max_chars):
+        from outcap import save_full
+        path = save_full(obj, "eda_exec", out)
+        if not max_chars or len(text) <= max_chars:
+            print(text)
+        else:
+            print(text[:max_chars])
+            print(f"... cut at {max_chars} of {len(text)} chars. Full result: {path}. "
+                  "Return fewer fields from the JS, or read the file with grep.")
+        if out:
+            print(f"(saved: {path})")
+    else:
+        print(text)
+
+
+def main(argv):
+    max_chars, out, rest = 3000, None, []
+    it = iter(argv)
+    for x in it:
+        if x == "--full":
+            max_chars = 0
+        elif x == "--max-chars":
+            max_chars = int(next(it))
+        elif x == "--out":
+            out = next(it)
+        else:
+            rest.append(x)
+    if not rest:
         sys.exit(__doc__)
-    if args[0] == "--docs":
-        print(json.dumps(execute(DOCS_JS).get("result"), ensure_ascii=False, indent=2))
-        sys.exit(0)
-    code = open(args[1]).read() if args[0] == "-f" else args[0]
-    print(json.dumps(execute(code), ensure_ascii=False, indent=2))
+    if rest[0] == "--docs":
+        _emit(execute(DOCS_JS).get("result"), max_chars, out)
+        return
+    code = open(rest[1]).read() if rest[0] == "-f" else rest[0]
+    _emit(execute(code), max_chars, out)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

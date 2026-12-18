@@ -27,8 +27,11 @@ A [Claude Code](https://claude.com/claude-code) skill for designing boards in **
 
 ```
 skills/easyeda-circuit-workflow/
-  SKILL.md                      작업 순서: 부품 선정 → 회로도 → 검증 → 선폭 → 배치·배선 → 실크 → DRC → 제조 파일
+  SKILL.md                      짧은 입구: 원칙, 단계별로 읽을 문서·스크립트 표, 항상 지킬 규칙, 토큰 절약 규칙
   references/
+    workflow-design.md          단계 0.3–2: 요구사항 표, 부품 선정, 회로도, 시뮬레이션
+    workflow-pcb.md             단계 3: 동기화, 배치, 선폭, 계획 배선, 실크, 검사, BOM, 제조 파일
+    workflow-report.md          단계 4: 기록과 보고서 항목, 새 규칙 추가 방법
     schematic-rules.md          회로도 배치 규칙 (블록, 전원 포트, 라벨 위치 등)
     pcb-rules.md                PCB 규칙: 배치 우선 설계(반복 채널 줄 배치, 핀 좌표 맞추기, 회로도 핀 재배정, 교차 수 확인), 전류 기반 선폭, 비아·핀 출구·핀 사이·2층 구성(신호 면 선택)·경로 비교·GND 스티칭, 실크
     high-speed-rules.md         4층 스택업, 고속 신호(기준면·리턴 경로·임피던스·종단·스텁), 차동 쌍(길이 맞춤·간격·비아), 인터페이스별 대표값
@@ -39,7 +42,8 @@ skills/easyeda-circuit-workflow/
     rule-index.md               규칙 추적표 (자동 생성): 규칙 ID → 문서, 검사 스크립트(RC-/HS-/PL-/SL- 접두사), 테스트, 사람 확인 여부
     bring-up.md                 첫 전원 인가 절차 (기대값 표, 육안 → 무전원 저항 → 전류 제한 → 레일·리셋·클럭 → 인터페이스, 리플 측정)
   scripts/
-    eda_exec.py                 브리지로 EasyEDA에 JS 실행
+    eda_exec.py                 브리지로 EasyEDA에 JS 실행 (결과가 3000자를 넘으면 앞부분만 출력, 전체는 .eda_out/에 저장)
+    outcap.py                   출력 줄이기 공용 모듈 (--limit/--full, 잘린 목록은 .eda_out/<스크립트>.json, 스냅샷 크기 축소)
     sch_erc.py, sch_layout_check.py   회로도 ERC, 배치 규칙 검사
     easyeda_to_spice.py         EasyEDA 넷리스트 → SPICE (ngspice 실행)
     trace_width.py              IPC-2221 선폭 계산
