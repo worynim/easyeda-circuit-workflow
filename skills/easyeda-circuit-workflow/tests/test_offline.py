@@ -143,6 +143,25 @@ class TraceWidth(unittest.TestCase):
         self.assertEqual(trace_width.design_width_mm(0.001, kind="signal")[-1], 0.25)
         self.assertEqual(trace_width.design_width_mm(0.001, kind="power")[-1], 0.4)
 
+    def test_resistance(self):
+        # 1 oz copper ≈ 0.49 mΩ per square at 20 °C: 1 mm × 100 mm = 100 squares ≈ 49 mΩ
+        self.assertAlmostEqual(trace_width.trace_resistance_ohm(1.0, 100.0), 0.0491, delta=0.001)
+        self.assertGreater(trace_width.trace_resistance_ohm(1.0, 100.0, temp_c=60), trace_width.trace_resistance_ohm(1.0, 100.0))
+        self.assertAlmostEqual(trace_width.trace_resistance_ohm(1.0, 100.0, oz=2.0), 0.0246, delta=0.001)
+
+    def test_drop_width_round_trip(self):
+        w = trace_width.drop_width_mm(2.0, 80.0, 0.05, temp_c=35)
+        self.assertAlmostEqual(trace_width.trace_resistance_ohm(w, 80.0, temp_c=35) * 2.0, 0.05, places=6)
+        # long, modest current: the drop limit is wider than the IPC heating width
+        self.assertGreater(trace_width.drop_width_mm(0.5, 300, 0.05), trace_width.ipc2221_width_mm(0.5))
+
+    def test_vias(self):
+        i, r = trace_width.via_capacity()                  # 0.3 mm hole, 18 µm, 1.6 mm, ΔT 10
+        self.assertAlmostEqual(i, 1.48, delta=0.05)
+        self.assertAlmostEqual(r * 1000, 1.53, delta=0.1)
+        self.assertEqual(trace_width.vias_needed(4.0), 3)
+        self.assertEqual(trace_width.vias_needed(0.1), 1)
+
 
 class Ratsnest(unittest.TestCase):
     def test_cross_and_touch(self):

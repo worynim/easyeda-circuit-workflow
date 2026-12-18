@@ -124,8 +124,9 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
 4. **Calculate trace width per net from current.** Do not use arbitrary values.
    ```bash
    python3 scripts/trace_width.py <expected max current A> --kind signal|power [--margin 1] [--dt 20]
+   python3 scripts/trace_width.py <A> --kind power --length-mm <source→farthest load> --drop-pct 1 --rail <V> --vias
    ```
-   Design width is max(IPC-2221 width (current × margin), floor). The margin is ×2 for average/typical current and ×1 for a worst case that already sums every load's peak. The floor is 0.25 mm for signals and 0.4 mm for power/GND.
+   Design width is max(IPC-2221 width (current × margin), voltage-drop width, floor). Power rails always get the drop check and a via count (`pcb-rules.md` "Trace-width calculation"). The margin is ×2 for average/typical current and ×1 for a worst case that already sums every load's peak. The floor is 0.25 mm for signals and 0.4 mm for power/GND.
    **High-speed nets get their width from impedance, not current.** Decide the layer count (M1), choose the fab's stackup, then get per-layer width and pair spacing from the fab's impedance calculator (M4, H5). The default 4-layer build is L1 signal / L2 GND / L3 power / L4 signal (M2). Change the layer count and register differential pairs in EasyEDA (`api-pitfalls.md` "Layer count / inner layers", "Differential pairs").
 5. **Do not use the autorouter's result as is.** For each net, decide the pin exit direction and corridor in a table (planned routing), check angles, clearances, outline, and body keepouts with the script, then apply (W15, `api-pitfalls.md` "PCB routing and silkscreen scripts").
    ```bash
@@ -186,7 +187,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
 - Keep screenshots (`<name>_vN.jpg`, `<name>_pcb_vN.jpg`) in the project's `review/` folder, and accumulate decisions and lessons learned this time as tables in a lessons document.
 - Include in the report:
   - Board size
-  - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width
+  - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width; power rails also length / allowed drop / expected drop / vias per layer change
   - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table)
   - W16 numbers: GND side, its non-GND copper length, GND fill pieces per layer, signal via count
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")

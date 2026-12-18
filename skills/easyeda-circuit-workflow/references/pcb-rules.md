@@ -86,8 +86,11 @@ Minimum width for outer layer 1 oz, ΔT 10 °C: 0.5 A → 0.12 mm, 1 A → 0.30 
 2. Compute the width.
    ```
    python3 scripts/trace_width.py <A> --kind signal|power [--margin 1] [--dt 20]
+   python3 scripts/trace_width.py <A> --kind power --length-mm <L> --drop-pct 1 --rail 3.3 --vias   # power rails
    ```
-3. Put the per-net table (net / expected current / margin / IPC width / floor / applied width) in the report.
+   **Power rails also get a voltage-drop limit.** Heating sets a minimum, but on long runs the resistance often sets a wider one. Measure the path length from the source to the farthest load (W32) and pick an allowed drop: by default **1 % of the rail for supplies feeding ICs** (2 % for loads such as motors, LEDs and coils), and less for ADC references and sensor supplies, where the drop is an error. Tighter if the regulator's output tolerance plus the load's minimum supply voltage leave little room. Pass `--return-trace` when the return runs on a trace instead of a GND plane. The script takes the wider of the heating, drop and floor widths.
+   **Vias on power paths**: `--vias` gives current and resistance per via from the barrel plating (assumed 0.3 mm hole, 18 µm plating, 1.6 mm board; change with `--via-hole-mm`, `--via-plating-um`, `--board-mm`) and how many to put in parallel at each layer change. Use at least 2 on power paths even when 1 is enough (W7).
+3. Put the per-net table (net / expected current / margin / IPC width / floor / length / allowed drop / drop width / applied width / expected drop / vias per layer change) in the report.
 4. If power can pass to another board through a connector, add that current into the calculation.
 5. The calculated width is a **minimum**. If there is room, make power traces wider than the minimum; do not shrink a power trace to the floor just because the calculation allows it.
 
@@ -101,7 +104,7 @@ Minimum width for outer layer 1 oz, ΔT 10 °C: 0.5 A → 0.12 mm, 1 A → 0.30 
 | W4 | Clearance ≥ 0.2 mm (margin over JLC 2-layer minimum 0.1 mm) | Do not design at the fab minimum |
 | W5 | Do not break the GND plane. Keep the return path directly under the signal. **Keep one GND and do not split it**: separate analog and digital by placement (P3), not by splitting GND. Tie an IC's AGND and DGND pins to the same GND. If there is a reason to split (large current passing a sensitive reference point), write the reason and the connection point in the report | Noise and loop inductance. A signal passing over a split GND loses its return path (ADI mixed-signal guide, Hubing) |
 | W6 | Decoupling caps right next to the IC power pin (within a few mm), short to GND | Even a 10 mm trace reduces their effect at high frequency |
-| W7 | Minimize vias. Use several vias on high-current paths | Current limit of one via (about 1 A for a 0.3 mm via) |
+| W7 | Minimize vias. Use several vias on high-current paths: at least 2, and as many as `trace_width.py --vias` gives | Current limit of one via (about 1.5 A for a 0.3 mm via with 18 µm plating at ΔT 10 °C; less with thinner plating) |
 | W8 | Enter straight toward the pad center, with the track no wider than the pad | Prevents uneven soldering heat and tombstoning |
 | W9 | Copper ≥ 0.3 mm from the board outline | Outline machining tolerance (JLC ±0.2 mm) |
 | W10 | Silk ≥ 0.15 mm from pads, text height ≥ 1.0 mm | Minimum manufacturable size |
