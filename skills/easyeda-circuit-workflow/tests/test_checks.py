@@ -131,7 +131,7 @@ class PlanRoute(unittest.TestCase):
              "routes": [{"net": "N", "layer": 1, "width_mm": 0.25, "points": [[100, 100], [900, 100]]}],
              "stitch": {"net": "GND", "near_vias": False, "along_mm": 0, "grid_mm": 6}}
         out = plan.plan_route(p, self.dump())
-        self.assertTrue(any(f.startswith("K ") for f in out["fails"]))
+        self.assertTrue(any(f.startswith("PL-K ") for f in out["fails"]))
         self.assertGreater(out["stitch_count"], 0)
         self.assertTrue(all(v["net"] == "GND" for v in out["vias"]))
 

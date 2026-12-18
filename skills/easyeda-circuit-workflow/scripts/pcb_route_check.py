@@ -8,7 +8,7 @@ Usage:
   python3 scripts/pcb_route_check.py --from dump.json   # from a saved dump (offline)
   python3 scripts/pcb_route_check.py --clearance-mm 0.2 --edge-mm 0.3 --via-pad-mm 0.25 --smd-exit-mm 1.0
 
-Checks:
+Checks (printed as RC-A … RC-K so they do not read as rule IDs; JSON keys stay A … K):
   A angle   traces not at 0°/45°/90° (W1)
   B floating end  a trace end touching no other same-net trace, via, or pad (trace fragments, incompletely joined traces)
   C split straight line  two traces of the same net/layer/width join in a straight line at a point with nothing else there (can be merged into one)
@@ -435,7 +435,7 @@ def layer_summary(d):
     minor = min(by, key=by.get)
     out = {"top_mm": round(by[1], 1), "bottom_mm": round(by[2], 1), "gnd_side": "top" if minor == 1 else "bottom",
            "opposite_side_copper_mm": round(by[minor], 1), "signal_vias": signal_vias}
-    if inner:  # 4+ layers: inner-layer copper length (traces on a GND plane layer are M3 violation candidates)
+    if inner:  # 4+ layers: inner-layer copper length (traces on a GND plane layer are violation candidates (M3))
         out["inner_mm"] = {f"L{k}": round(v, 1) for k, v in sorted(inner.items())}
     return out
 
@@ -480,7 +480,7 @@ def main():
         print()
         for k, name in NAMES.items():
             state = "SKIP" if k in skipped else ("PASS" if not issues[k] else "FAIL")
-            print(f"{k} {name:<14} {state} ({len(issues[k])})")
+            print(f"RC-{k} {name:<14} {state} ({len(issues[k])})")
             for i in issues[k][:20]:
                 print(f"    - {i}")
             if len(issues[k]) > 20:

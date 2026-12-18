@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small design calculators. Each prints its inputs, formula and result so the
+"""Small design calculators (D7 resistors and dividers, D14 LDO heat, D16 derating, P13 crystal load caps). Each prints its inputs, formula and result so the
 numbers can be quoted in a report or a schematic comment.
 
 Values are starting points; datasheet limits take precedence. Trace width has

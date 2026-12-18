@@ -1,16 +1,16 @@
 ---
 name: easyeda-circuit-workflow
-description: Workflow for drawing schematics in EasyEDA Pro, selecting parts (JLCPCB stock, Basic first), verifying (ERC, circuit checklist, layout check, SPICE simulation), and doing PCB artwork (placement, current-based trace width, routing, DRC, Gerber/BOM output), plus 4-layer stackup, high-speed signal and differential-pair (USB, Ethernet, etc.) rules and placement rules collected from real reviews. Always use this skill first when drawing schematics in EasyEDA/嘉立创EDA, cleaning up or reviewing a schematic, verifying a circuit, deciding PCB placement, routing or trace width, designing 4-layer/impedance/differential pairs, or exporting fabrication files. Korean triggers also apply - 회로도, 회로 그려줘, 회로 검증, PCB 아트웍, 아트웍 해줘, PCB 만들어, 배치, 배선, 선폭, 선폭 얼마로, 회로도 보기 좋게, 거버, 4층, 차동 쌍. For API call syntax itself, also consult easyeda-api-skill.
+description: Workflow for EasyEDA Pro (嘉立创EDA) boards built at JLCPCB - part selection (fit first, then stock and Basic), schematic drawing and review, verification (ERC, checklist, SPICE), PCB artwork (placement, current/voltage-drop trace width, planned routing, design-rule audit, DRC, Gerber/BOM output) and 4-layer, impedance and differential-pair rules from real reviews. Use it first for these tasks when the board is in EasyEDA or the user is working on such a board. Korean triggers - 회로도, 회로 그려줘, 회로 검증, PCB 아트웍, 아트웍 해줘, PCB 만들어, 배치, 배선, 선폭, 선폭 얼마로, 거버, 4층, 차동 쌍 - apply in that context. Do not use it for KiCad/Altium/other-EDA work or general electronics questions with no EasyEDA board involved, unless the user asks. For API call syntax, also consult easyeda-api-skill.
 ---
 
 # EasyEDA circuit design workflow
 
-The work order, base rules, and industry conventions to use for any board. The goal is not only **correct connections** but **a design a person can read at a glance, with numbers that have a basis**. The rules come from feedback repeated while people reviewed AI designs, and from semiconductor-vendor and PCB-fab guides. The core of this skill is to follow these rules from the start and cut down trial and error.
+The work order, base rules, and industry conventions for general boards (see "Scope and limits"). The goal is not only **correct connections** but **a design a person can read at a glance, with numbers that have a basis**. The rules come from feedback repeated while people reviewed AI designs, and from semiconductor-vendor and PCB-fab guides. The core of this skill is to follow these rules from the start and cut down trial and error.
 
-Reports to the user are written in Korean.
+Write reports in the language the user writes in (a Korean request gets a Korean report, an English one an English report). Keep rule IDs, net names and script names as they are.
 
 Five core principles:
-1. **Search for parts each time** and pick in the order JLCPCB in stock → Basic → cheaper.
+1. **Search for parts each time.** A part must first fit electrically (function, ratings with derating, lifecycle, footprint); only among parts that fit, pick JLCPCB in stock → Basic → lower total cost.
 2. **Make the schematic easy to read**: functional blocks, short wires, net flags, uniform label positions.
 3. **Placement decides routing**: place with routing in mind, and if routes tangle, fix the placement first.
 4. **Numbers have a basis**: trace width from per-net current, part values from calculation.
@@ -25,8 +25,23 @@ Five core principles:
 - When choosing parts: `references/part-selection.md`
 - When reviewing a circuit: `references/design-checklist.md`
 - When the boards arrive (first power-on): `references/bring-up.md`
+- Which rules a script checks and which a person must check: `references/rule-index.md` (generated). Check IDs carry a script prefix (RC-, HS-, PL-, SL-) so they never read as rule IDs
 
 Scripts are in this skill's `scripts/`. `scripts/...` in the commands below is **relative to the folder that holds this SKILL.md**. When running from another working folder, prefix the absolute path of the skill folder (e.g. `python3 <skill folder>/scripts/pcb_drc.py`). Scripts find `eda_exec.py` in their own folder, so they can run from anywhere. If the user's project has copies with the same names (`scripts/`, `sim/`), those may be used instead.
+
+## Scope and limits
+
+Fits well: EasyEDA Pro, JLCPCB fabrication and assembly, low-voltage (roughly ≤ 60 V DC) digital and mixed-signal boards, 2 and 4 layers, differential pairs up to USB 2.0 / Ethernet (100M/1G), boards that carry modules (ESP32, etc.).
+
+**Specialist areas** — the rules here are not enough; the datasheet, the vendor's layout guide, the applicable standard and a specialist review come first:
+- Mains (AC-connected) power, high voltage, isolation (creepage/clearance)
+- RF transmit circuits and antenna matching (placing an existing module's antenna by its guide is fine)
+- Precision measurement, low-noise analog (µV-level signals, high-resolution ADCs)
+- High power: roughly ≥ 5 A or tens of watts, motor drivers beyond small ones, designing a switching regulator's power stage from discrete parts
+- Safety or EMC certification, medical, automotive or other regulated products
+- High-speed memory and serial buses (DDR, PCIe, HDMI 2.x, multi-gigabit SerDes)
+
+In step 0.3, check every requirement against this list and write the result ("specialist area: none" or which ones). If any apply: tell the user before going on, apply the vendor's guide on top of these rules, record the items these rules do not cover as **not evaluated** in the report, and do not call the design done on these rules alone. Recommend a specialist review for that part.
 
 ## 0. Check the connection
 
@@ -47,21 +62,22 @@ Before choosing parts, make one table and one block diagram. For items the user 
 | Mechanical | Board size limit, connector/button/display positions, mounting holes |
 | Assembly | Hand soldering / JLC assembly, layer count |
 | High-speed signals | List of high-speed nets (interface, target impedance, length-mismatch limit), differential pairs. Judge by edge rate (`high-speed-rules.md` H1) |
+| Specialist areas | None, or which items of "Scope and limits" apply (mains, high voltage, RF transmit, precision analog, high power, certification, DDR/PCIe…) |
 
 The block diagram shows power flow and signal flow together. This table is the input to D11 (power budget), D14 (thermal), the trace-width calculation, and the layer-count decision (M1).
 
 ## 0.5 Part selection
 
-1. Prefer **parts JLCPCB has in stock**.
-2. When there are several candidates, choose in the order **Basic → Preferred Extended → Extended**. Extended adds a loading fee per part type.
-3. With equal specs, choose **the cheaper one**.
-4. Search for parts each time.
-   ```bash
-   python3 scripts/jlc_part_lookup.py "10k 0402"
-   ```
-   Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and place it, then read back that the C-number property is still there after placing.
-5. Check lifecycle status (no NRND/obsolete parts) and apply derating to voltage, power and current ratings (`design_calc.py derate`).
-6. Hand-soldered modules (MCU dev boards, charger modules, etc.) are an exception; say so in the report. Details in `references/part-selection.md`.
+Search for parts each time (`python3 scripts/jlc_part_lookup.py "10k 0402"`). Its list is sorted by stock, tier and price, **not by fit**: first drop the candidates that fail steps 1–4, then rank the rest by 5–7.
+1. **Function and pins**: does what the circuit needs, pinout and package match (or the footprint can follow).
+2. **Ratings with derating**: voltage, current, power and temperature within the derating limits (`design_calc.py derate`).
+3. **Lifecycle**: no NRND/obsolete; note single-source main ICs.
+4. **Footprint and assembly**: the footprint exists and is correct, JLC can place it (or it is hand-soldered on purpose).
+5. **In stock** at JLCPCB.
+6. **Basic → Preferred Extended → Extended.** Extended adds a loading fee per part type.
+7. **Lower total cost**: unit price at the order quantity + loading fee + minimum order quantity, not the 1-piece unit price alone.
+
+Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and place it, then read back that the C-number property is still there after placing. Hand-soldered modules (MCU dev boards, charger modules, etc.) are an exception; say so in the report. Details in `references/part-selection.md`.
 
 ## 1. Schematic
 
@@ -124,16 +140,18 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
 4. **Calculate trace width per net from current.** Do not use arbitrary values.
    ```bash
    python3 scripts/trace_width.py <expected max current A> --kind signal|power [--margin 1] [--dt 20]
+   python3 scripts/trace_width.py <A> --kind power --length-mm <source→farthest load> --drop-pct 1 --rail <V> --vias
    ```
-   Design width is max(IPC-2221 width (current × margin), floor). The margin is ×2 for average/typical current and ×1 for a worst case that already sums every load's peak. The floor is 0.25 mm for signals and 0.4 mm for power/GND.
+   Design width is max(IPC-2221 width (current × margin), voltage-drop width, floor). Power rails always get the drop check and a via count (`pcb-rules.md` "Trace-width calculation"). The margin is ×2 for average/typical current and ×1 for a worst case that already sums every load's peak. The floor is 0.25 mm for signals and 0.4 mm for power/GND.
    **High-speed nets get their width from impedance, not current.** Decide the layer count (M1), choose the fab's stackup, then get per-layer width and pair spacing from the fab's impedance calculator (M4, H5). The default 4-layer build is L1 signal / L2 GND / L3 power / L4 signal (M2). Change the layer count and register differential pairs in EasyEDA (`api-pitfalls.md` "Layer count / inner layers", "Differential pairs").
 5. **Do not use the autorouter's result as is.** For each net, decide the pin exit direction and corridor in a table (planned routing), check angles, clearances, outline, and body keepouts with the script, then apply (W15, `api-pitfalls.md` "PCB routing and silkscreen scripts").
    ```bash
    python3 scripts/pcb_route_check.py --save pcb_dump.json                          # dump pads and outline
    python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json  # check plan JSON + GND stitching vias
-   python3 scripts/pcb_route_apply.py route_out.json                                # apply only a plan that passed
+   python3 scripts/pcb_route_apply.py route_out.json --dry-run --replace-all       # preview: what gets erased/created per net
+   python3 scripts/pcb_route_apply.py route_out.json --replace-all                 # apply (backup first; or --nets A,B / --add-only)
    ```
-   The plan JSON format is in the header of `pcb_plan_route.py`. If there is routing the user edited by hand, narrow the scope with `--with-existing` (include as obstacles) and `pcb_route_apply.py --nets` (limit which nets get erased).
+   The plan JSON format is in the header of `pcb_plan_route.py`. **Always run the dry run first and read it**: project/PCB name, erase layers, per-net counts, and the warning for existing traces that are not in the plan. If that warning appears or the user edited routing by hand, do not use `--replace-all`: narrow the scope with `--with-existing` (include as obstacles) and `pcb_route_apply.py --nets` (replace only those nets) or `--add-only`. Every apply saves a backup under `route_backups/<time>/`; `--restore <backup>/dump.json` puts traces and vias back. On 4-layer boards, inner-layer traces in the erase scope must be in the plan, or the apply stops.
    - Use only 45° bends. No 90° or acute bends (W1).
    - From **SMD pads**, exit straight at 0°/90° and then bend 45°. **Through-hole pads are an exception even when square**, so they may exit at 45° directly (W12, W20).
    - Draw signal traces on the shortest possible path. If a route detours, write down why (W23).
@@ -160,10 +178,12 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    ```
 7. Run the routing check and DRC. Judge connections and opens from these results, not from screenshots.
    ```bash
-   python3 scripts/pcb_route_check.py   # A–K: angles, floating ends/vias, split straight lines, acute bends/T-branches, SMD entry/exit, clearance, via-pad, outline, floating copper + opposite-side copper length
+   python3 scripts/pcb_route_check.py   # RC-A–RC-K: angles, floating ends/vias, split straight lines, acute bends/T-branches, SMD entry/exit, clearance, via-pad, outline, floating copper + opposite-side copper length
+   python3 scripts/pcb_drc_rules.py --layers 2 --save review/drc_rules.json   # first: are the rules themselves tight enough?
    python3 scripts/pcb_drc.py           # save + list of DRC violations
-   python3 scripts/pcb_hs_check.py --profile usb2   # when there are high-speed/differential nets: pair length mismatch, vias, coupling, reference plane, return vias, spacing, stubs, outline (A–H)
+   python3 scripts/pcb_hs_check.py --profile usb2   # when there are high-speed/differential nets: pair length mismatch, vias, coupling, reference plane, return vias, spacing, stubs, outline (HS-A–HS-H)
    ```
+   **Audit the rules before trusting DRC**: 0 violations against loose rules proves nothing. `pcb_drc_rules.py` reads the current rule configuration and compares the loosest clearance, track width, via and board-edge values with the fab minimum (FAIL) and this skill's targets (WARN); kinds it cannot read are NOT EVALUATED, never a pass. Fix FAIL rules (Design → Design Rules) before running DRC, and report WARN and NOT EVALUATED items with the DRC result. With differential pairs or impedance nets, also confirm their net-class rules (width, gap) match the impedance calculator.
    Confirm 0 DRC violations. If exceptions remain, write down the cause and ask the user how to handle them.
    Before the user edits the routing, keep this state as a baseline (dump, snapshots, check results). After their edit, compare and learn from it (`pcb-rules.md` "Review method"):
    ```bash
@@ -175,8 +195,9 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    ```
 9. Check part heights, connector orientation, and which side cables plug in from in the EasyEDA 3D view, and keep a screenshot. Then export the fabrication files. **Do not order or upload.**
    ```bash
-   python3 scripts/export_fab.py <name> -o fab
+   python3 scripts/export_fab.py <name> --rev v1 -o fab    # → fab/<name>_v1/ + manifest.json; exit 1 if a check fails
    ```
+   It refuses to write into an existing revision folder (use a new `--rev`, or `--overwrite`). It fails on missing or empty files, missing Gerber layers (copper, mask, outline, drill, inner count) and designator mismatches between BOM, pick-and-place and PCB. Write the reason for every intended mismatch (DNP, modules) in the report. Rotation and polarity are not checked: look at them in the fab's assembly viewer.
 10. Write the **bring-up expected-value table** (rail resistance, rail voltage range, idle current and supply current limit, reset/boot levels, test points) now, while the design is fresh. When the boards arrive, follow the bench order in `references/bring-up.md`.
 
 ## 4. Records and report
@@ -184,15 +205,18 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
 - Keep screenshots (`<name>_vN.jpg`, `<name>_pcb_vN.jpg`) in the project's `review/` folder, and accumulate decisions and lessons learned this time as tables in a lessons document.
 - Include in the report:
   - Board size
-  - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width
-  - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table)
+  - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width; power rails also length / allowed drop / expected drop / vias per layer change
+  - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table), with the design-rule audit table from `pcb_drc_rules.py` (rule name, values used, WARN / NOT EVALUATED items)
   - W16 numbers: GND side, its non-GND copper length, GND fill pieces per layer, signal via count
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
+  - For parts chosen among several candidates (ICs, regulators, connectors, anything not a plain R/C): the candidates dropped and why (fit step 1–4 failed, out of stock, Extended), and the total-cost comparison when cost decided it
   - If there are high-speed signals: layer count and reason, stackup name and layer roles, high-speed net table (net·pair / target impedance / layer / width·spacing / length·mismatch / via count), `pcb_hs_check.py` results and "not evaluated" items (`high-speed-rules.md` section 7)
   - Circuit checklist D1–D16 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
-  - Files generated
+  - Files generated: the revision folder and its `manifest.json` (SHA-256 per file), and the `export_fab.py` check result
   - Bring-up expected-value table (`bring-up.md`)
+  - Specialist areas found in step 0.3 and what stayed not evaluated because of them
   - What a person had to help with by hand
   - What the user must decide
 - When one message asks several sets of questions, number them in one scheme (1, 2, 3 / 1-a, 1-b). Do not mix labels such as "card A/B" with "(a)(b)": a reply like "A" then becomes ambiguous.
-- Generalize new feedback from the user into **a rule that works for any board**, not a story about a specific board, and add it to this skill's `references/`. Do not put board names, part numbers, or coordinates in rules.
+- Rules marked **manual** in `references/rule-index.md` are not checked by any script: confirm them yourself and report each as pass / not applicable / not evaluated.
+- Generalize new feedback from the user into **a rule that works for any board**, not a story about a specific board, and add it to this skill's `references/`. Do not put board names, part numbers, or coordinates in rules. Give a new rule the next free ID of its table, never reuse an ID, and in the repository run `python3 tools/rule_index.py` to regenerate `references/rule-index.md`.

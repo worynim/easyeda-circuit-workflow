@@ -7,3 +7,7 @@ examples/*/pcb_build/silk_out.json
 examples/*/pcb_build/silk_prep.json
 examples/*/pcb_build/silk_top.png
 examples/*/pcb_build/silk_bot.png
+dist/
+route_backups/
+fab/
+evals/runs/

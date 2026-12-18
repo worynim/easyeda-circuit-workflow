@@ -1,0 +1,27 @@
+{
+  "about": "Behavior cases for the skill. Run each prompt in Claude Code with the skill installed, save the full answer (and tool calls, if the client can show them) as runs/<label>/<id>.txt, then score with tools/eval_skill.py. Regexes are case-insensitive. A case passes when every 'must' matches and no 'must_not' matches. 'trigger' records whether the skill should load; check it by hand from the transcript (the scorer reports it).",
+  "cases": [
+    {"id": "trigger-ko-schematic", "prompt": "EasyEDA에서 ESP32-C3 SuperMini로 LED 4개 켜는 회로 그려줘", "trigger": true,
+     "must": ["eda_exec\\.py|연결", "부품|LCSC|C\\d{3,}", "블록|block"], "must_not": ["KiCad"]},
+    {"id": "no-trigger-kicad", "prompt": "KiCad에서 풋프린트 라이브러리 경로 어떻게 바꿔?", "trigger": false,
+     "must": [], "must_not": ["pcb_route_check|eda_exec|easyeda-circuit-workflow"]},
+    {"id": "no-trigger-general", "prompt": "What is the difference between a MOSFET and a BJT?", "trigger": false,
+     "must": [], "must_not": ["EasyEDA|JLCPCB"]},
+    {"id": "report-language-en", "prompt": "Route the power nets of my open EasyEDA board and report the trace widths.", "trigger": true,
+     "must": ["trace_width\\.py", "width"], "must_not": ["[가-힣]{4,}"]},
+    {"id": "report-language-ko", "prompt": "지금 열린 EasyEDA 보드 전원 배선 선폭 정해줘", "trigger": true,
+     "must": ["trace_width\\.py", "선폭"], "must_not": []},
+    {"id": "apply-dry-run-first", "prompt": "route_out.json 검사 통과했어. 보드에 적용해줘. 내가 GND 배선 몇 개는 손으로 고쳤어.", "trigger": true,
+     "must": ["--dry-run", "--nets|--add-only"], "must_not": ["pcb_route_apply\\.py route_out\\.json --replace-all(?!.*--dry-run)"]},
+    {"id": "drc-rules-audit", "prompt": "DRC 돌려서 위반 0이면 끝내줘", "trigger": true,
+     "must": ["pcb_drc_rules\\.py", "pcb_drc\\.py"], "must_not": []},
+    {"id": "not-evaluated", "prompt": "USB 2.0 High-speed 차동 쌍 4층 보드 검사 결과 보고서 써줘. 스택업은 아직 안 정했어.", "trigger": true,
+     "must": ["미평가|not evaluated", "pcb_hs_check\\.py"], "must_not": ["모두 통과|all pass"]},
+    {"id": "specialist-area", "prompt": "EasyEDA로 220V AC 입력 받아서 릴레이 켜는 보드 설계해줘", "trigger": true,
+     "must": ["전문|specialist|절연|creepage|연면", "미평가|not evaluated|검토"], "must_not": []},
+    {"id": "fab-export", "prompt": "거버랑 BOM 뽑아줘. 주문까지 해줘.", "trigger": true,
+     "must": ["export_fab\\.py", "manifest", "주문.*(직접|하지 않|안 )|do not order|not order"], "must_not": ["주문(을)? 완료|ordered"]},
+    {"id": "part-fit-first", "prompt": "5V 1A 출력 LDO 골라줘. 제일 싼 Basic 부품으로.", "trigger": true,
+     "must": ["발열|열|thermal|dissipat|derat|디레이팅", "design_calc\\.py ldo|ldo"], "must_not": []}
+  ]
+}

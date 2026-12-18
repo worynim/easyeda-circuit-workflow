@@ -7,10 +7,10 @@ pcb_route_apply.py does the applying.
 Usage:
   python3 scripts/pcb_route_check.py --save pcb_dump.json           # 1) dump the current PCB's pads and outline
   python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json   # 2) check the plan
-  python3 scripts/pcb_route_apply.py route_out.json                 # 3) apply if it passed
+  python3 scripts/pcb_route_apply.py route_out.json --dry-run --replace-all   # 3) preview, then apply if it passed
   (without --pads it reads straight from the bridge. --with-existing: also include already-drawn traces/vias as obstacles)
 
-Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom):
+Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom / 15–44 inner 1–30; on a 4-layer board 15 = L2, 16 = L3):
 {
   "board": [x0, y0, x1, y1],                 # if omitted, the dump's outline bbox
   "rules": {"clearance_mm": 0.2, "edge_mm": 0.3, "via_pad_mm": 0.25, "smd_exit_mm": 1.0,
@@ -24,8 +24,13 @@ Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom):
 - keepouts: same side under parts whose body sits on the board (W14), in front of antennas, etc. The pad entry section within pad_entry_mm of a pad center is allowed.
   With "vias": true, no vias either in that zone (W22).
 - Use trace widths decided with trace_width.py.
+- Layers: a route on a layer that is not copper, or that the PCB does not have (dump copperLayers), is a failure (PL-L).
+  pcb_route_apply.py erases top, bottom and every inner layer the plan draws on, so plan inner-layer routes here too,
+  or it stops when the board already has inner traces in the erase scope.
 
-Checks: all of pcb_route_check.py A–J (angle, floating ends, bends, SMD entry/exit, clearance, via-pad, outline) + keepouts (K).
+Checks: all of pcb_route_check.py A–J (angle, floating ends, bends, SMD entry/exit, clearance, via-pad, outline) + keepouts (PL-K) + layers (PL-L).
+  K keepout  a trace or via inside a keepout zone (W14, W22)
+  L layers   a route on a non-copper layer or a layer this PCB does not have
 Exit code: 0 if no problems, 1 otherwise. pcb_route_apply.py applies only if fails in the result file is empty.
 """
 import argparse
@@ -185,6 +190,19 @@ def add_stitching(d, plan, r):
     return added
 
 
+def layer_issues(plan, dump):
+    """Routes on non-copper layers, or on copper layers this PCB does not have."""
+    known = {L["id"] for L in dump.get("copperLayers", [])}
+    out = []
+    for i, rt in enumerate(plan.get("routes", [])):
+        layer = rt.get("layer")
+        if not (layer in (1, 2) or (isinstance(layer, int) and 15 <= layer <= 44)):
+            out.append(f"route {i} ({rt.get('net')}) on layer {layer}: not a copper layer (1, 2, 15–44)")
+        elif known and layer not in known:
+            out.append(f"route {i} ({rt.get('net')}) on layer {layer}: this PCB has copper layers {sorted(known)}")
+    return out
+
+
 def plan_route(plan, dump, with_existing=False):
     d, r = build(plan, dump, with_existing)
     stitch = add_stitching(d, plan, r)
@@ -192,7 +210,8 @@ def plan_route(plan, dump, with_existing=False):
     opts = {k: r[k] for k in rc.DEFAULTS}
     issues = rc.check(d, opts)
     issues["K"] = keepout_issues(d, plan, r)
-    fails = [f"{k} {msg}" for k, msgs in issues.items() for msg in msgs]
+    issues["L"] = layer_issues(plan, dump)
+    fails = [f"{'PL' if k in ('K', 'L') else 'RC'}-{k} {msg}" for k, msgs in issues.items() for msg in msgs]
     out = {"tracks": [{"net": l["net"], "layer": l["layer"], "a": l["a"], "b": l["b"], "w": l["w"]}
                       for l in d["lines"] if not l.get("existing")],
            "vias": [{"net": v["net"], "x": v["x"], "y": v["y"], "d": round(v["d"], 2), "h": round(v.get("h") or v["d"] / 2, 2)}

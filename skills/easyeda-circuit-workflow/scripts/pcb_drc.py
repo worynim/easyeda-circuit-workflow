@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Save the current PCB, run DRC, and print errors one per line. Position unit is mil.
+"""Save the current PCB, run DRC, and print errors one per line (P8). Position unit is mil.
 
 Usage:
   python3 scripts/pcb_drc.py          # one violation per line. Exit code 1 if there are violations
