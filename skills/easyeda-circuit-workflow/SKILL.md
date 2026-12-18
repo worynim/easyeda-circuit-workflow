@@ -131,9 +131,10 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    ```bash
    python3 scripts/pcb_route_check.py --save pcb_dump.json                          # dump pads and outline
    python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json  # check plan JSON + GND stitching vias
-   python3 scripts/pcb_route_apply.py route_out.json                                # apply only a plan that passed
+   python3 scripts/pcb_route_apply.py route_out.json --dry-run --replace-all       # preview: what gets erased/created per net
+   python3 scripts/pcb_route_apply.py route_out.json --replace-all                 # apply (backup first; or --nets A,B / --add-only)
    ```
-   The plan JSON format is in the header of `pcb_plan_route.py`. If there is routing the user edited by hand, narrow the scope with `--with-existing` (include as obstacles) and `pcb_route_apply.py --nets` (limit which nets get erased).
+   The plan JSON format is in the header of `pcb_plan_route.py`. **Always run the dry run first and read it**: project/PCB name, erase layers, per-net counts, and the warning for existing traces that are not in the plan. If that warning appears or the user edited routing by hand, do not use `--replace-all`: narrow the scope with `--with-existing` (include as obstacles) and `pcb_route_apply.py --nets` (replace only those nets) or `--add-only`. Every apply saves a backup under `route_backups/<time>/`; `--restore <backup>/dump.json` puts traces and vias back. On 4-layer boards, inner-layer traces in the erase scope must be in the plan, or the apply stops.
    - Use only 45° bends. No 90° or acute bends (W1).
    - From **SMD pads**, exit straight at 0°/90° and then bend 45°. **Through-hole pads are an exception even when square**, so they may exit at 45° directly (W12, W20).
    - Draw signal traces on the shortest possible path. If a route detours, write down why (W23).
