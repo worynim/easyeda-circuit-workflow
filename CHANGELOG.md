@@ -24,6 +24,7 @@ Safety and verification release (issue list of 2026-12-18).
 - Reports follow the user's language; triggers limited to EasyEDA work; English summary in README.
 - Check IDs printed with script prefixes (RC-, HS-, PL-); generated `references/rule-index.md` maps every rule to its
   checks, scripts and tests (`tools/rule_index.py`).
+- Unit tests for the new code: route apply planning and stages, fab checks, rule audit, trace-width drop/vias, tools.
 - CI on pull requests and pushes (Python 3.9 and 3.13), `tools/package_skill.py` for packages, installs and drift checks.
 - Behavior evals: `evals/cases.json` (11 prompts) scored by `tools/eval_skill.py`.
 

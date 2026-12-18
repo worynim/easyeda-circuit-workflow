@@ -170,13 +170,18 @@ def refresh_js(ids):
             " return { moved: ids.size, bad };")
 
 
+def _write(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def save_backup(folder, state, route, ch, preview):
     os.makedirs(folder, exist_ok=True)
-    json.dump(state["dump"], open(os.path.join(folder, "dump.json"), "w"), ensure_ascii=False)
-    json.dump(route, open(os.path.join(folder, "route_out.json"), "w"), ensure_ascii=False)
-    json.dump({"info": state["info"], "mode": ch["mode"], "erase_layers": ch["erase_layers"], "per_net": ch["per_net"]},
-              open(os.path.join(folder, "summary.json"), "w"), ensure_ascii=False, indent=1)
-    open(os.path.join(folder, "preview.txt"), "w").write(preview + "\n")
+    _write(os.path.join(folder, "dump.json"), json.dumps(state["dump"], ensure_ascii=False))
+    _write(os.path.join(folder, "route_out.json"), json.dumps(route, ensure_ascii=False))
+    _write(os.path.join(folder, "summary.json"), json.dumps({"info": state["info"], "mode": ch["mode"],
+           "erase_layers": ch["erase_layers"], "per_net": ch["per_net"]}, ensure_ascii=False, indent=1))
+    _write(os.path.join(folder, "preview.txt"), preview + "\n")
 
 
 def main():
@@ -194,7 +199,8 @@ def main():
     a = ap.parse_args()
 
     if a.restore:
-        d = json.load(open(a.restore))
+        with open(a.restore, encoding="utf-8") as f:
+            d = json.load(f)
         d = d.get("result", d)
         route = {"tracks": [{k: l[k] for k in ("net", "layer", "a", "b", "w")} for l in d.get("lines", []) if is_copper(l["layer"])],
                  "vias": [{"net": v["net"], "x": v["x"], "y": v["y"], "d": v["d"], "h": v.get("h") or v["d"] / 2}
@@ -203,7 +209,8 @@ def main():
     else:
         if not a.route_out:
             ap.error("route_out.json is required (or --restore DUMP)")
-        route = json.load(open(a.route_out))
+        with open(a.route_out, encoding="utf-8") as f:
+            route = json.load(f)
         if route.get("fails") and not a.force:
             sys.exit(f"Plan check failed with {len(route['fails'])} issue(s): not applying. Fix the pcb_plan_route.py result first.")
         nets = set(a.nets.split(",")) if a.nets else None

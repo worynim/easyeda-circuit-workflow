@@ -4,6 +4,9 @@ import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 
@@ -123,7 +126,60 @@ class ApplyJs(unittest.TestCase):
             ch = apply.plan_changes(ROUTE, dump(), "replace-all")
             apply.save_backup(os.path.join(t, "b"), {"info": {"pcb": "X"}, "dump": dump()}, ROUTE, ch, "preview")
             self.assertEqual(sorted(os.listdir(os.path.join(t, "b"))), ["dump.json", "preview.txt", "route_out.json", "summary.json"])
-            self.assertEqual(json.load(open(os.path.join(t, "b", "summary.json")))["info"]["pcb"], "X")
+            with open(os.path.join(t, "b", "summary.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["info"]["pcb"], "X")
+
+
+class MainFlow(unittest.TestCase):
+    """main() with the bridge replaced: which calls run in each mode."""
+
+    def run_main(self, args, fail_stage=None):
+        calls = []
+        state = {"info": {"project": "P", "pcb": "B"},
+                 "dump": dump([line("l1", "A", (0, 0), (100, 0))], [via("v1", "A", 100, 0)])}
+
+        def fake(js, timeout=120):
+            stage = ("read" if "__dump" in js else "erase" if "pcb_PrimitiveLine.delete" in js else
+                     "create" if "PrimitiveLine.create" in js else "refresh" if "modify" in js else "save")
+            calls.append(stage)
+            if stage == fail_stage:
+                return {"success": False, "error": "boom"}
+            return {"success": True, "result": {"read": state, "erase": {"lines": 1, "vias": 1},
+                                                "create": {"n": 4, "newVias": ["n1", "n2"]},
+                                                "refresh": {"moved": 2, "bad": []}, "save": True}[stage]}
+        with tempfile.TemporaryDirectory() as t:
+            rp = os.path.join(t, "route_out.json")
+            with open(rp, "w", encoding="utf-8") as f:
+                json.dump(ROUTE, f)
+            out, code = StringIO(), 0
+            with mock.patch("eda_exec.execute", fake), mock.patch.object(sys, "argv", ["x", rp] + args), redirect_stdout(out):
+                try:
+                    apply.main()
+                except SystemExit as e:
+                    code = e.code
+            backups = os.listdir(os.path.join(t, "route_backups")) if os.path.isdir(os.path.join(t, "route_backups")) else []
+        return calls, code, out.getvalue(), backups
+
+    def test_dry_run_and_no_mode_change_nothing(self):
+        for args in (["--replace-all", "--dry-run"], []):
+            calls, code, out, backups = self.run_main(args)
+            self.assertEqual(calls, ["read"])
+            self.assertEqual(backups, [])
+
+    def test_replace_all_runs_every_stage_with_backup(self):
+        calls, code, out, backups = self.run_main(["--replace-all"])
+        self.assertEqual(calls, ["read", "erase", "create", "refresh", "save"])
+        self.assertEqual(len(backups), 1)
+        self.assertIn("Refreshed 2 new vias", out)
+
+    def test_add_only_skips_erase(self):
+        self.assertEqual(self.run_main(["--add-only"])[0], ["read", "create", "refresh", "save"])
+
+    def test_failure_names_stage_and_restore(self):
+        calls, code, out, backups = self.run_main(["--replace-all"], fail_stage="create")
+        self.assertIn("create", str(code))
+        self.assertIn("--restore", str(code))
+        self.assertNotIn("refresh", calls)
 
 
 class PlanLayers(unittest.TestCase):

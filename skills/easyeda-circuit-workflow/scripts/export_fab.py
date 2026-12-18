@@ -213,8 +213,12 @@ def main():
     a = ap.parse_args()
 
     if a.check:
-        m = json.load(open(os.path.join(a.check, "manifest.json")))
-        files = {f["kind"]: open(os.path.join(a.check, f["name"]), "rb").read() for f in m["files"]}
+        with open(os.path.join(a.check, "manifest.json"), encoding="utf-8") as fp:
+            m = json.load(fp)
+        files = {}
+        for f in m["files"]:
+            with open(os.path.join(a.check, f["name"]), "rb") as fp:
+                files[f["kind"]] = fp.read()
         info = {"copper": m.get("copper_layers", 0), "copperSource": m.get("copper_source", "count"),
                 "parts": m.get("pcb_parts_list", [])}
         problems, details = check_files(files, info)
@@ -252,7 +256,8 @@ def main():
     problems, details = check_files(files, info)
     m = manifest(info, saved, details, problems, rev)
     m["pcb_parts_list"] = sorted(info.get("parts", []))
-    json.dump(m, open(os.path.join(folder, "manifest.json"), "w"), ensure_ascii=False, indent=1)
+    with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as fp:
+        json.dump(m, fp, ensure_ascii=False, indent=1)
     print(f"manifest: {os.path.join(folder, 'manifest.json')}")
     report(problems, details)
     raise SystemExit(1 if problems else 0)

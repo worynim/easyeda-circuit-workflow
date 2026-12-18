@@ -143,7 +143,8 @@ def main():
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     if a.src:
-        d = json.load(open(a.src))
+        with open(a.src, encoding="utf-8") as f:
+            d = json.load(f)
         d = d.get("result", d)
     else:
         from eda_exec import execute
@@ -152,7 +153,8 @@ def main():
             sys.exit(f"Query failed: {str(res)[:500]}")
         d = res["result"]
     if a.save:
-        json.dump(d, open(a.save, "w"), ensure_ascii=False, indent=1)
+        with open(a.save, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=1)
     r = audit(d, a.layers, a.fab, a.unit)
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
