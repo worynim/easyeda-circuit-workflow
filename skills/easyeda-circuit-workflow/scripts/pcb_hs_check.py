@@ -35,6 +35,7 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import outcap  # noqa: E402
 from pcb_geom import MM, Pad, dist, point_seg_dist, seg_seg_dist  # noqa: E402
 from pcb_route_check import TOL, board_bbox, in_fill, point_on_segment, rings  # noqa: E402
 
@@ -348,6 +349,7 @@ def main():
     ap.add_argument("--gap-max-mm", type=float, default=0, help="only parallel sections within this distance count as 'coupled' (default: the larger of 4× trace width and 1 mm)")
     for k, v in DEFAULTS.items():
         ap.add_argument("--" + k.replace("_", "-"), type=float, default=v)
+    outcap.add_args(ap)
     a = ap.parse_args()
     if a.src:
         d = json.load(open(a.src))
@@ -383,6 +385,7 @@ def main():
         for r in rep["nets"]:
             print(f"{r['net']:<14} {r['len_mm']:>8} mm, vias {r['vias']}")
         print()
+        lim, cut = outcap.limit_of(a), False
         for k, name in NAMES.items():
             if k in ("A", "B", "C") and not pairs:
                 state = "N/A"
@@ -391,10 +394,10 @@ def main():
                 if k in skipped and not issues[k]:
                     state = "SKIP"
             print(f"HS-{k} {name:<12} {state} ({len(issues[k])})")
-            for i in issues[k][:20] + skipped.get(k, []):
-                print(f"    - {i}")
-            if len(issues[k]) > 20:
-                print(f"    ... and {len(issues[k]) - 20} more")
+            cut |= outcap.print_items(issues[k], lim)
+            outcap.print_items(skipped.get(k, []), 0)
+        if cut:
+            outcap.note_saved(outcap.save_full({"report": rep, "issues": issues, "skipped": skipped}, "pcb_hs_check"))
     raise SystemExit(1 if any(issues.values()) else 0)
 
 

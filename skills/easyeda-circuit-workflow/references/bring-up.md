@@ -4,7 +4,7 @@ The design is not finished when the Gerbers are exported. Check the first boards
 
 ## Before the boards arrive: expected-value table
 
-Make one table from the power tree (SKILL.md 0.3) and the schematic, and keep it next to the review files.
+Make one table from the power tree (`workflow-design.md` 0.3) and the schematic, and keep it next to the review files.
 
 | Item | What to write |
 |---|---|

@@ -45,6 +45,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import outcap  # noqa: E402
 from pcb_geom import MM, Pad, corner_angle, dist, octilinear, point_seg_dist, seg_seg_dist  # noqa: E402
 
 TOL = 1.0          # distance at which endpoints count as the same (mil)
@@ -450,11 +451,14 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--from", dest="src", help="saved dump JSON")
     ap.add_argument("--save", help="save the dump to a file")
+    ap.add_argument("--net-table", action="store_true", help="print the per-net table even when there are many nets")
+    outcap.add_args(ap)
     for k, v in DEFAULTS.items():
         ap.add_argument("--" + k.replace("_", "-"), type=float, default=v)
     a = ap.parse_args()
     if a.src:
-        d = json.load(open(a.src))
+        with open(a.src, encoding="utf-8") as f:
+            d = json.load(f)
         d = d.get("result", d)
     else:
         from eda_exec import execute
@@ -463,28 +467,32 @@ def main():
             sys.exit(f"Query failed: {str(res)[:500]}")
         d = res["result"]
     if a.save:
-        json.dump(d, open(a.save, "w"), ensure_ascii=False)
+        with open(a.save, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
     opts = {k: getattr(a, k) for k in DEFAULTS}
     issues, summ, lay = check(d, opts), summary(d), layer_summary(d)
     skipped = [] if board_bbox(d) else ["J"]
     if a.json:
         print(json.dumps({"summary": summ, "layers": lay, "issues": issues, "skipped": skipped}, ensure_ascii=False, indent=2))
     else:
-        print(f"{'Net':<16} {'Trk':>4} {'Len mm':>7} {'Vias':>4}  Layers Width mm")
-        for n, s in summ.items():
-            print(f"{n:<16} {s['lines']:>4} {s['len_mm']:>7} {s['vias']:>4}  {s['layers']!s:<5} {s['widths_mm']}")
+        if a.net_table or len(summ) <= 15:
+            print(f"{'Net':<16} {'Trk':>4} {'Len mm':>7} {'Vias':>4}  Layers Width mm")
+            for n, s in summ.items():
+                print(f"{n:<16} {s['lines']:>4} {s['len_mm']:>7} {s['vias']:>4}  {s['layers']!s:<5} {s['widths_mm']}")
+        else:
+            print(f"{len(summ)} routed nets (per-net table: --net-table, or --json)")
         print(f"\nNon-GND copper per layer: top {lay['top_mm']} mm / bottom {lay['bottom_mm']} mm, "
               f"GND-plane side ({lay['gnd_side']}) copper {lay['opposite_side_copper_mm']} mm, signal vias {lay['signal_vias']} (W16)")
         if lay.get("inner_mm"):
             print(f"Non-GND inner-layer copper: {lay['inner_mm']} — for 4+ layers, high-speed-rules.md M rules instead of W16 (no traces on GND plane layers)")
         print()
+        lim, cut = outcap.limit_of(a), False
         for k, name in NAMES.items():
             state = "SKIP" if k in skipped else ("PASS" if not issues[k] else "FAIL")
             print(f"RC-{k} {name:<14} {state} ({len(issues[k])})")
-            for i in issues[k][:20]:
-                print(f"    - {i}")
-            if len(issues[k]) > 20:
-                print(f"    ... and {len(issues[k]) - 20} more")
+            cut |= outcap.print_items(issues[k], lim)
+        if cut:
+            outcap.note_saved(outcap.save_full({"summary": summ, "layers": lay, "issues": issues}, "pcb_route_check"))
         print("\nCheck open nets with the violation list from pcb_drc.py.")
     raise SystemExit(1 if any(issues.values()) else 0)
 

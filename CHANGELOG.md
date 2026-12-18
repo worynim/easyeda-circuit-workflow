@@ -4,6 +4,22 @@ Versions follow `MAJOR.MINOR.PATCH`: MINOR for new rules, checks or scripts; PAT
 script's options or output change in a way that breaks existing use. Each release gets a git tag `vX.Y.Z`.
 `tools/package_skill.py` reads the top version here into the package.
 
+## 1.1.0 — unreleased
+
+Token-use release: the agent reads and prints less per step.
+
+- `SKILL.md` cut from about 25 KB to 9 KB: principles, a stage table (which file to read and which scripts to run per
+  stage), the rules that always hold, and a "Token budget" section. The step details moved unchanged to
+  `references/workflow-design.md` (0.3–2), `references/workflow-pcb.md` (3) and `references/workflow-report.md` (4).
+- New `scripts/outcap.py`: `--limit N` / `--full` for check output, cut lists saved to `.eda_out/<script>.json`.
+- `pcb_drc.py`, `sch_erc.py`: count per rule and the first 5 violations of each (`--limit`, `--full`, `--save`).
+  **Output change**: text output is grouped by rule instead of one line per violation; `--json` is unchanged.
+- `pcb_route_check.py`: per-net table only for ≤ 15 nets or with `--net-table`; issue lists capped at 10 per check
+  (was 20). `pcb_hs_check.py`, `sch_layout_check.py`: issue lists capped the same way.
+- `eda_exec.py`: compact JSON; results over 3000 characters are cut and saved whole (`--max-chars`, `--full`, `--out`).
+- `pcb_snap.py`, `sch_snap.py`: images shrunk to 1280 px on the long side when Pillow is installed (`--max-px`, 0 keeps).
+- Tests: `tests/test_output.py`.
+
 ## 1.0.0 — unreleased
 
 Safety and verification release (issue list of 2026-12-18).
