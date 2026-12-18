@@ -60,7 +60,7 @@ skills/easyeda-circuit-workflow/
     pcb_silk_place.py           실크 글자 자리 찾기와 적용 (Pillow 필요)
     bom_audit.py                BOM 일괄 점검 (LCSC 번호, 재고, Basic/Extended, 로딩비, 한 면 조립)
   tests/
-    test_offline.py, test_checks.py, test_hs.py   EasyEDA 없이 도는 단위 테스트 (python3 -m unittest discover -s tests)
+    test_*.py                   EasyEDA 없이 도는 단위 테스트 (python3 -m unittest discover -s tests)
 ```
 
 ## 필요한 것
@@ -68,7 +68,15 @@ skills/easyeda-circuit-workflow/
 - EasyEDA Pro (V4.x에서 확인)
 - 공식 [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill)과 그 안의 브리지 서버, EasyEDA 확장 "Run API Gateway"
   (이 저장소에는 포함하지 않습니다. 해당 저장소의 설치 방법을 따르세요.)
-- Python 3, (선택) ngspice, (선택) Pillow: 실크 자동 배치용 `pip install pillow`
+- Python 3.9 이상 (CI에서 3.9와 3.13으로 테스트), (선택) ngspice, (선택) Pillow: 실크 자동 배치용 `pip install pillow`
+
+### 확인된 버전 조합
+
+릴리스마다 실제 보드로 확인한 조합을 적습니다. EasyEDA API 중 BETA 표시가 붙은 것(설계 규칙, 차동 쌍, 층 수 등)은 버전에 따라 바뀔 수 있습니다.
+
+| 스킬 | EasyEDA Pro | easyeda-api-skill | Python |
+|---|---|---|---|
+| 1.0.0 | V4.x (빌드 번호 기록 필요) | 기록 필요 | 3.9–3.13 |
 
 연결 순서: 브리지 서버를 먼저 켜고(`node <easyeda-api-skill>/scripts/bridge-server.mjs`) EasyEDA를 실행합니다. 자세한 내용은 `references/api-pitfalls.md`의 "연결" 절에 있습니다.
 
@@ -76,10 +84,21 @@ skills/easyeda-circuit-workflow/
 
 ```bash
 git clone https://github.com/worynim/easyeda-circuit-workflow.git
-cp -r easyeda-circuit-workflow/skills/easyeda-circuit-workflow ~/.claude/skills/
+cd easyeda-circuit-workflow
+python3 tools/package_skill.py --install      # ~/.claude/skills/ 에 복사 (기존 사본은 skill-backups/ 로 옮김)
+python3 tools/package_skill.py                # dist/easyeda-circuit-workflow-<버전>.skill (claude.ai 업로드용)
+python3 tools/package_skill.py --compare ~/.claude/skills/easyeda-circuit-workflow   # 설치본이 저장소와 다른지 확인
 ```
 
+설치본이나 .skill 파일을 손으로 고치지 말고, 저장소를 고친 뒤 위 명령으로 다시 만드세요. 패키지 안 `PACKAGE.json`에 버전·커밋·파일별 SHA-256이 들어 있어 어떤 상태에서 만든 것인지 알 수 있습니다.
+
 Claude Code에서 "회로 그려줘", "아트웍 해줘", "선폭 얼마로" 같은 요청을 하면 스킬이 쓰입니다.
+
+## 기여·유지보수
+
+- 테스트: `cd skills/easyeda-circuit-workflow && python3 -m unittest discover -s tests`, `python3 -m unittest discover -s tools/tests` (pull request마다 GitHub Actions에서 자동 실행)
+- 규칙을 추가하거나 번호를 바꾸면 `python3 tools/rule_index.py`로 `references/rule-index.md`를 다시 만듭니다 (오래되면 CI 실패). 규칙 ID는 재사용하지 않습니다.
+- 변경은 `CHANGELOG.md`에 적고, 릴리스할 때 `vX.Y.Z` 태그를 붙입니다.
 
 ## 주의
 
