@@ -25,6 +25,7 @@ Safety and verification release (issue list of 2026-12-18).
 - Check IDs printed with script prefixes (RC-, HS-, PL-); generated `references/rule-index.md` maps every rule to its
   checks, scripts and tests (`tools/rule_index.py`).
 - CI on pull requests and pushes (Python 3.9 and 3.13), `tools/package_skill.py` for packages, installs and drift checks.
+- Behavior evals: `evals/cases.json` (11 prompts) scored by `tools/eval_skill.py`.
 
 Earlier changes were not tagged. The numbers below were assigned afterwards, by merged pull request.
 

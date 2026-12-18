@@ -10,3 +10,4 @@ examples/*/pcb_build/silk_bot.png
 dist/
 route_backups/
 fab/
+evals/runs/

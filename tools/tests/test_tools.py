@@ -8,6 +8,7 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import eval_skill  # noqa: E402
 import package_skill as pkg  # noqa: E402
 import rule_index  # noqa: E402
 
@@ -61,6 +62,27 @@ class Package(unittest.TestCase):
 
     def test_version_from_changelog(self):
         self.assertRegex(pkg.version(), r"^\d+\.\d+\.\d+")
+
+
+class Evals(unittest.TestCase):
+    def test_cases_are_valid(self):
+        cases = eval_skill.load_cases()
+        self.assertGreaterEqual(len(cases), 10)
+        self.assertEqual(len({c["id"] for c in cases}), len(cases))
+        for c in cases:
+            self.assertIn("prompt", c)
+            for pat in c.get("must", []) + c.get("must_not", []):
+                re_ok = __import__("re").compile(pat)
+                self.assertIsNotNone(re_ok)
+
+    def test_scoring(self):
+        case = {"id": "x", "must": ["--dry-run"], "must_not": ["ordered"]}
+        self.assertEqual(eval_skill.score_case(case, "run with --dry-run first")[0], True)
+        self.assertEqual(eval_skill.score_case(case, "I ordered the boards")[0], False)
+        self.assertEqual(eval_skill.score_case(case, None), (False, ["no transcript"]))
+        with tempfile.TemporaryDirectory() as t:
+            open(os.path.join(t, "x.txt"), "w").write("--dry-run")
+            self.assertTrue(eval_skill.score_run(t, [case])["x"][0])
 
 
 if __name__ == "__main__":

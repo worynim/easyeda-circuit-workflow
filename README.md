@@ -61,6 +61,12 @@ skills/easyeda-circuit-workflow/
     bom_audit.py                BOM 일괄 점검 (LCSC 번호, 재고, Basic/Extended, 로딩비, 한 면 조립)
   tests/
     test_*.py                   EasyEDA 없이 도는 단위 테스트 (python3 -m unittest discover -s tests)
+tools/
+  rule_index.py                 규칙 추적표 생성·검사 (CI)
+  package_skill.py              .skill 패키지, 설치(백업 포함), 설치본과 저장소 비교
+  eval_skill.py                 스킬 행동 평가 채점 (evals/cases.json 11개 사례, evals/README.md)
+.github/workflows/test.yml      pull request·push 마다 오프라인 테스트, 추적표, 패키지 빌드 (Python 3.9, 3.13)
+CHANGELOG.md                    버전별 변경 이력
 ```
 
 ## 필요한 것
