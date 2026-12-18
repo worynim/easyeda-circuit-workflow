@@ -1,13 +1,13 @@
 ---
 name: easyeda-circuit-workflow
-description: Workflow for drawing schematics in EasyEDA Pro, selecting parts (JLCPCB stock, Basic first), verifying (ERC, circuit checklist, layout check, SPICE simulation), and doing PCB artwork (placement, current-based trace width, routing, DRC, Gerber/BOM output), plus 4-layer stackup, high-speed signal and differential-pair (USB, Ethernet, etc.) rules and placement rules collected from real reviews. Always use this skill first when drawing schematics in EasyEDA/嘉立创EDA, cleaning up or reviewing a schematic, verifying a circuit, deciding PCB placement, routing or trace width, designing 4-layer/impedance/differential pairs, or exporting fabrication files. Korean triggers also apply - 회로도, 회로 그려줘, 회로 검증, PCB 아트웍, 아트웍 해줘, PCB 만들어, 배치, 배선, 선폭, 선폭 얼마로, 회로도 보기 좋게, 거버, 4층, 차동 쌍. For API call syntax itself, also consult easyeda-api-skill.
+description: Workflow for EasyEDA Pro (嘉立创EDA) boards built at JLCPCB - part selection (fit first, then stock and Basic), schematic drawing and review, verification (ERC, checklist, SPICE), PCB artwork (placement, current/voltage-drop trace width, planned routing, design-rule audit, DRC, Gerber/BOM output) and 4-layer, impedance and differential-pair rules from real reviews. Use it first for these tasks when the board is in EasyEDA or the user is working on such a board. Korean triggers - 회로도, 회로 그려줘, 회로 검증, PCB 아트웍, 아트웍 해줘, PCB 만들어, 배치, 배선, 선폭, 선폭 얼마로, 거버, 4층, 차동 쌍 - apply in that context. Do not use it for KiCad/Altium/other-EDA work or general electronics questions with no EasyEDA board involved, unless the user asks. For API call syntax, also consult easyeda-api-skill.
 ---
 
 # EasyEDA circuit design workflow
 
 The work order, base rules, and industry conventions for general boards (see "Scope and limits"). The goal is not only **correct connections** but **a design a person can read at a glance, with numbers that have a basis**. The rules come from feedback repeated while people reviewed AI designs, and from semiconductor-vendor and PCB-fab guides. The core of this skill is to follow these rules from the start and cut down trial and error.
 
-Reports to the user are written in Korean.
+Write reports in the language the user writes in (a Korean request gets a Korean report, an English one an English report). Keep rule IDs, net names and script names as they are.
 
 Five core principles:
 1. **Search for parts each time.** A part must first fit electrically (function, ratings with derating, lifecycle, footprint); only among parts that fit, pick JLCPCB in stock → Basic → lower total cost.

@@ -3,7 +3,17 @@
 [Claude Code](https://claude.com/claude-code)가 **EasyEDA Pro**에서 회로도를 그리고, 검증하고, PCB 아트웍까지 하도록 돕는 스킬입니다.
 일반적인 보드에 두루 쓸 수 있는 작업 순서와 기본 규칙·업계 관례를 담았습니다 (아래 "지원 범위와 한계" 참고). 규칙은 AI 설계를 사람이 리뷰하며 반복해서 나온 지적과 반도체 회사·PCB 업체 가이드에서 왔고, 특정 보드에 묶이지 않게 일반화했습니다. 목표는 "연결만 맞는 설계"가 아니라 **사람이 읽기 쉽고 수치에 근거가 있는 설계**입니다.
 
-> 스킬 문서(SKILL.md, references/, 스크립트 주석·메시지)는 영어로 쓰여 있습니다. 한국어 요청("회로 그려줘", "아트웍 해줘", "선폭 얼마로")으로도 스킬이 쓰이고, 보고는 한국어로 합니다. (Skill documents are written in English; Korean requests still trigger the skill.)
+> 스킬 문서(SKILL.md, references/, 스크립트 주석·메시지)는 영어로 쓰여 있습니다. 한국어 요청("회로 그려줘", "아트웍 해줘", "선폭 얼마로")으로도 스킬이 쓰이고, 보고는 요청한 언어로 합니다(한국어 요청이면 한국어). EasyEDA 보드 작업일 때만 쓰이고, KiCad·Altium 작업이나 EasyEDA와 무관한 일반 전자 질문에는 쓰이지 않습니다.
+
+<details>
+<summary>English summary</summary>
+
+A [Claude Code](https://claude.com/claude-code) skill for designing boards in **EasyEDA Pro** for JLCPCB fabrication and assembly: part selection (electrical fit first, then stock, Basic tier and total cost), readable schematics, verification (ERC, design checklist, SPICE), and PCB artwork (placement, current- and voltage-drop-based trace width, planned routing with preview and backup, design-rule audit, DRC, Gerber/BOM/pick-and-place export with a manifest), plus 4-layer, impedance and differential-pair rules. Reports follow the user's language.
+
+**Scope**: low-voltage digital and mixed-signal boards, 2 and 4 layers, USB 2.0 / Ethernet-class differential pairs. **Not enough on its own** for mains or high voltage, RF transmit and antenna matching, precision analog, high power, safety/EMC certification, or DDR/PCIe: there the vendor's guides, standards and a specialist review come first, and the skill marks those items as not evaluated.
+
+**Requires** EasyEDA Pro (checked on V4.x), the official [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill) bridge with the "Run API Gateway" extension, and Python 3.9+. **Install**: copy `skills/easyeda-circuit-workflow` to `~/.claude/skills/`, or run `python3 tools/package_skill.py --install`. Fabrication files are only generated; ordering is left to a person.
+</details>
 
 ## 지원 범위와 한계
 
