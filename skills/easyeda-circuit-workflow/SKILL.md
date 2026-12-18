@@ -10,7 +10,7 @@ The work order, base rules, and industry conventions to use for any board. The g
 Reports to the user are written in Korean.
 
 Five core principles:
-1. **Search for parts each time** and pick in the order JLCPCB in stock → Basic → cheaper.
+1. **Search for parts each time.** A part must first fit electrically (function, ratings with derating, lifecycle, footprint); only among parts that fit, pick JLCPCB in stock → Basic → lower total cost.
 2. **Make the schematic easy to read**: functional blocks, short wires, net flags, uniform label positions.
 3. **Placement decides routing**: place with routing in mind, and if routes tangle, fix the placement first.
 4. **Numbers have a basis**: trace width from per-net current, part values from calculation.
@@ -52,16 +52,16 @@ The block diagram shows power flow and signal flow together. This table is the i
 
 ## 0.5 Part selection
 
-1. Prefer **parts JLCPCB has in stock**.
-2. When there are several candidates, choose in the order **Basic → Preferred Extended → Extended**. Extended adds a loading fee per part type.
-3. With equal specs, choose **the cheaper one**.
-4. Search for parts each time.
-   ```bash
-   python3 scripts/jlc_part_lookup.py "10k 0402"
-   ```
-   Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and place it, then read back that the C-number property is still there after placing.
-5. Check lifecycle status (no NRND/obsolete parts) and apply derating to voltage, power and current ratings (`design_calc.py derate`).
-6. Hand-soldered modules (MCU dev boards, charger modules, etc.) are an exception; say so in the report. Details in `references/part-selection.md`.
+Search for parts each time (`python3 scripts/jlc_part_lookup.py "10k 0402"`). Its list is sorted by stock, tier and price, **not by fit**: first drop the candidates that fail steps 1–4, then rank the rest by 5–7.
+1. **Function and pins**: does what the circuit needs, pinout and package match (or the footprint can follow).
+2. **Ratings with derating**: voltage, current, power and temperature within the derating limits (`design_calc.py derate`).
+3. **Lifecycle**: no NRND/obsolete; note single-source main ICs.
+4. **Footprint and assembly**: the footprint exists and is correct, JLC can place it (or it is hand-soldered on purpose).
+5. **In stock** at JLCPCB.
+6. **Basic → Preferred Extended → Extended.** Extended adds a loading fee per part type.
+7. **Lower total cost**: unit price at the order quantity + loading fee + minimum order quantity, not the 1-piece unit price alone.
+
+Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and place it, then read back that the C-number property is still there after placing. Hand-soldered modules (MCU dev boards, charger modules, etc.) are an exception; say so in the report. Details in `references/part-selection.md`.
 
 ## 1. Schematic
 
@@ -191,6 +191,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
   - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table)
   - W16 numbers: GND side, its non-GND copper length, GND fill pieces per layer, signal via count
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
+  - For parts chosen among several candidates (ICs, regulators, connectors, anything not a plain R/C): the candidates dropped and why (fit step 1–4 failed, out of stock, Extended), and the total-cost comparison when cost decided it
   - If there are high-speed signals: layer count and reason, stackup name and layer roles, high-speed net table (net·pair / target impedance / layer / width·spacing / length·mismatch / via count), `pcb_hs_check.py` results and "not evaluated" items (`high-speed-rules.md` section 7)
   - Circuit checklist D1–D16 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
   - Files generated: the revision folder and its `manifest.json` (SHA-256 per file), and the `export_fab.py` check result

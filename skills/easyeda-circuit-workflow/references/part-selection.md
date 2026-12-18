@@ -4,13 +4,23 @@ Rules set by the user. Part data changes, so **search each time**; do not downlo
 
 ## Rules
 
-1. Prefer **parts JLCPCB has in stock**. With 0 stock, an assembly order is blocked or the part becomes a consigned part.
-2. When there are several candidates, choose in the order **Basic → Preferred Extended → Extended**.
-3. With equal specs, choose **the cheaper one**.
-4. **Put the chosen part's LCSC number (C number) in the schematic part properties.** After placing or editing a part, read back that the property is still there (`api-pitfalls.md`).
-5. **Check the lifecycle status** of every IC and special part on the JLCPCB/LCSC or manufacturer page. Do not use parts marked NRND (not recommended for new designs), "last time buy" or obsolete in a new design. For main ICs, prefer a part whose footprint and pinout other vendors also make (common regulators, MOSFETs, op-amps in standard pinouts), and say in the report which parts have a single source.
-6. **Apply derating** (section below) to voltage, power and current ratings.
-7. Hand-soldered modules (MCU dev boards, charger/power modules, sensor breakouts, etc.) are exempt from these rules; write "module, bought separately" in the report.
+Electrical fit comes first; stock, tier and price only rank parts that already fit. A cheap Basic part that is under-rated is not a candidate.
+
+**Fit gate (a part that fails any of these is dropped):**
+1. **Function, pins and package**: it does what the circuit needs, and its pinout and package match the footprint (or the footprint can follow).
+2. **Ratings with derating** (section below): voltage, current, power and temperature at the operating point stay within the derating limits.
+3. **Lifecycle status**: check every IC and special part on the JLCPCB/LCSC or manufacturer page. Do not use parts marked NRND (not recommended for new designs), "last time buy" or obsolete in a new design. For main ICs, prefer a part whose footprint and pinout other vendors also make (common regulators, MOSFETs, op-amps in standard pinouts), and say in the report which parts have a single source.
+4. **Footprint and assembly**: a correct footprint exists (check pad size and pin 1 against the datasheet), and JLCPCB can place it, unless it is hand-soldered on purpose.
+
+**Ranking (among parts that passed the gate):**
+5. Prefer **parts JLCPCB has in stock**. With 0 stock, an assembly order is blocked or the part becomes a consigned part.
+6. Choose in the order **Basic → Preferred Extended → Extended**.
+7. Choose **the lower total cost**: unit price at the order quantity (price breaks), plus the loading fee for Extended parts, plus any minimum order quantity you must buy. Compare totals for the whole order, not the 1-piece price.
+
+**After choosing:**
+8. **Put the chosen part's LCSC number (C number) in the schematic part properties.** After placing or editing a part, read back that the property is still there (`api-pitfalls.md`).
+9. Hand-soldered modules (MCU dev boards, charger/power modules, sensor breakouts, etc.) are exempt from the ranking rules; write "module, bought separately" in the report.
+10. In the report, for every part chosen among several candidates (ICs, regulators, connectors, anything not a plain R/C), list the dropped candidates with the reason (which gate step failed, out of stock, Extended) and the total-cost comparison when cost decided it.
 
 Basis: in JLCPCB assembly, Basic parts are preloaded on the machines and cost nothing extra. Extended parts need an operator to load a feeder, so a **$3 loading fee per part type** applies. Preferred Extended has the loading fee waived in Economic assembly. Amounts change, so recheck on the order page.
 
@@ -21,7 +31,7 @@ python3 scripts/jlc_part_lookup.py "10k 0402"                 # keyword
 python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resistance 10k
 ```
 
-1. The script fetches candidates from the public jlcsearch API (no install, no key) and sorts them `stock>0 → Basic → Preferred → price`.
+1. The script fetches candidates from the public jlcsearch API (no install, no key) and sorts them `stock>0 → Basic → Preferred → price`. This sort does **not** check fit: apply the fit gate (rules 1–4) to the list before taking the top entry.
 2. Find the part in the EasyEDA library by the chosen C number: `eda.lib_Device.getByLcscIds(["C25744"])`.
 3. After placing, read back that the C number is still in the properties (`Supplier Part`, etc.).
 4. If jlcsearch is unreachable, check stock, category, and price directly on the JLCPCB part page. **jlcsearch can also be wrong without failing**: it may return stock as null, or miss a part (or a whole variant family) entirely. Confirm every part that decides the design (main ICs, anything where stock or Basic status changes the choice) on the JLCPCB part page before reporting it.

@@ -16,7 +16,7 @@ skills/easyeda-circuit-workflow/
     high-speed-rules.md         4층 스택업, 고속 신호(기준면·리턴 경로·임피던스·종단·스텁), 차동 쌍(길이 맞춤·간격·비아), 인터페이스별 대표값
     pcb-artwork-research.md     반도체 회사 앱노트·유명 보드·실크 관례 조사 (출처 포함)
     api-pitfalls.md             EasyEDA API를 쓰며 막혔던 점과 우회법
-    part-selection.md           부품 선정 규칙: JLCPCB 재고 → Basic → Preferred → 가격, 수명 상태, 디레이팅
+    part-selection.md           부품 선정 규칙: 전기적 적합성(기능·디레이팅·수명·풋프린트) 먼저, 그다음 JLCPCB 재고 → Basic → Preferred → 총비용
     design-checklist.md         회로 검토 체크리스트 D1–D16 (디커플링, 풀업, 스트래핑, 풋프린트, 발열, 시험용 패드, 디레이팅 등)
     bring-up.md                 첫 전원 인가 절차 (기대값 표, 육안 → 무전원 저항 → 전류 제한 → 레일·리셋·클럭 → 인터페이스, 리플 측정)
   scripts/
