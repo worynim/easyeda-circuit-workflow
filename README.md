@@ -26,6 +26,7 @@ skills/easyeda-circuit-workflow/
     trace_width.py              IPC-2221 선폭 계산
     design_calc.py              설계 계산 (크리스털 부하 C, LDO 발열, 분압, LED 저항, 벅 인덕터, 디레이팅)
     pcb_drc.py, pcb_snap.py     PCB DRC (위반 있으면 종료 코드 1), 층별 스냅샷
+    pcb_drc_rules.py            DRC 전 설계 규칙 감사 (간격·선폭·비아·외곽 규칙값을 제조사 최소값·스킬 목표와 비교, 못 읽으면 미평가)
     sch_snap.py                 회로도·PCB 영역 확대 스냅샷 (화면 제어 도구 없이)
     export_fab.py               Gerber/BOM/좌표 파일 출력, 리비전 폴더·manifest, 레이어·부품 수 검사
     jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)

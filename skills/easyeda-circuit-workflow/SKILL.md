@@ -163,9 +163,11 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
 7. Run the routing check and DRC. Judge connections and opens from these results, not from screenshots.
    ```bash
    python3 scripts/pcb_route_check.py   # A–K: angles, floating ends/vias, split straight lines, acute bends/T-branches, SMD entry/exit, clearance, via-pad, outline, floating copper + opposite-side copper length
+   python3 scripts/pcb_drc_rules.py --layers 2 --save review/drc_rules.json   # first: are the rules themselves tight enough?
    python3 scripts/pcb_drc.py           # save + list of DRC violations
    python3 scripts/pcb_hs_check.py --profile usb2   # when there are high-speed/differential nets: pair length mismatch, vias, coupling, reference plane, return vias, spacing, stubs, outline (A–H)
    ```
+   **Audit the rules before trusting DRC**: 0 violations against loose rules proves nothing. `pcb_drc_rules.py` reads the current rule configuration and compares the loosest clearance, track width, via and board-edge values with the fab minimum (FAIL) and this skill's targets (WARN); kinds it cannot read are NOT EVALUATED, never a pass. Fix FAIL rules (Design → Design Rules) before running DRC, and report WARN and NOT EVALUATED items with the DRC result. With differential pairs or impedance nets, also confirm their net-class rules (width, gap) match the impedance calculator.
    Confirm 0 DRC violations. If exceptions remain, write down the cause and ask the user how to handle them.
    Before the user edits the routing, keep this state as a baseline (dump, snapshots, check results). After their edit, compare and learn from it (`pcb-rules.md` "Review method"):
    ```bash
@@ -188,7 +190,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
 - Include in the report:
   - Board size
   - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width; power rails also length / allowed drop / expected drop / vias per layer change
-  - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table)
+  - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table), with the design-rule audit table from `pcb_drc_rules.py` (rule name, values used, WARN / NOT EVALUATED items)
   - W16 numbers: GND side, its non-GND copper length, GND fill pieces per layer, signal via count
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
   - For parts chosen among several candidates (ICs, regulators, connectors, anything not a plain R/C): the candidates dropped and why (fit step 1–4 failed, out of stock, Extended), and the total-cost comparison when cost decided it
