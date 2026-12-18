@@ -27,7 +27,7 @@ skills/easyeda-circuit-workflow/
     design_calc.py              설계 계산 (크리스털 부하 C, LDO 발열, 분압, LED 저항, 벅 인덕터, 디레이팅)
     pcb_drc.py, pcb_snap.py     PCB DRC (위반 있으면 종료 코드 1), 층별 스냅샷
     sch_snap.py                 회로도·PCB 영역 확대 스냅샷 (화면 제어 도구 없이)
-    export_fab.py               Gerber/BOM/좌표 파일 출력
+    export_fab.py               Gerber/BOM/좌표 파일 출력, 리비전 폴더·manifest, 레이어·부품 수 검사
     jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)
     sync_check.py               회로도 넷리스트 ↔ PCB 패드 넷 비교 (importChanges 전후)
     pcb_ratsnest.py             배치 비교: 2핀 신호 넷 직선 연결선 교차 수·길이 합 (회로도 넷을 Unique ID로 맞춤, 배선 전)
@@ -36,7 +36,7 @@ skills/easyeda-circuit-workflow/
     pcb_hs_check.py             고속·차동 넷 검사 A–H (쌍 길이차, 비아, 결합, 기준면 연속, 리턴 비아, 간격, 스텁, 외곽)
     pcb_geom.py                 패드 모양(회전한 사각·타원)과 거리 계산 (검사 스크립트 공용)
     pcb_plan_route.py           계획 배선 JSON 검사 + GND 스티칭 비아 → route_out.json
-    pcb_route_apply.py          route_out.json 을 EasyEDA에 그림
+    pcb_route_apply.py          route_out.json 을 EasyEDA에 그림 (미리보기, 백업·복원, 신규 비아만 새로고침)
     pcb_silk_place.py           실크 글자 자리 찾기와 적용 (Pillow 필요)
     bom_audit.py                BOM 일괄 점검 (LCSC 번호, 재고, Basic/Extended, 로딩비, 한 면 조립)
   tests/

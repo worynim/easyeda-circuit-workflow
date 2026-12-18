@@ -70,7 +70,7 @@ Units are mil and y is + upward. Layers: 1 Top, 2 Bottom, 3 Top Silk, 11 Board O
 | DRC | `pcb_Drc.check(true,false,true)`. With the third argument true, it returns **a list of violations** rather than a count. `pcb_drc.py` prints the list one per line; put this list in the report as a table |
 | Autorouting | There is a built-in API `pcb_Document.autoRouting(props)` and a background variant `startAutoRouting` (easyeda-api-skill reference). Not used in the default procedure (`pcb-rules.md` notes) |
 | Net names | `pcb_Net.getAllNetsName()`. Names starting with `$` are nets that were not named in the schematic |
-| Output | `pcb_ManufactureData.getGerberFile / getBomFile / getPickAndPlaceFile` return File objects. They have no extension, so `export_fab.py` adds one. BOM and pick-and-place files are UTF-16 tab-separated |
+| Output | `pcb_ManufactureData.getGerberFile / getBomFile / getPickAndPlaceFile` return File objects. They have no extension, so `export_fab.py` adds one. BOM and pick-and-place files are UTF-16 tab-separated. A `null` return means generation failed: treat it as a failure, not a skipped file |
 
 ## computer-use
 

@@ -176,8 +176,9 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
    ```
 9. Check part heights, connector orientation, and which side cables plug in from in the EasyEDA 3D view, and keep a screenshot. Then export the fabrication files. **Do not order or upload.**
    ```bash
-   python3 scripts/export_fab.py <name> -o fab
+   python3 scripts/export_fab.py <name> --rev v1 -o fab    # → fab/<name>_v1/ + manifest.json; exit 1 if a check fails
    ```
+   It refuses to write into an existing revision folder (use a new `--rev`, or `--overwrite`). It fails on missing or empty files, missing Gerber layers (copper, mask, outline, drill, inner count) and designator mismatches between BOM, pick-and-place and PCB. Write the reason for every intended mismatch (DNP, modules) in the report. Rotation and polarity are not checked: look at them in the fab's assembly viewer.
 10. Write the **bring-up expected-value table** (rail resistance, rail voltage range, idle current and supply current limit, reset/boot levels, test points) now, while the design is fresh. When the boards arrive, follow the bench order in `references/bring-up.md`.
 
 ## 4. Records and report
@@ -191,7 +192,7 @@ Requires ngspice. Only R/C/L/D/LED are supported. Use the per-net currents direc
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
   - If there are high-speed signals: layer count and reason, stackup name and layer roles, high-speed net table (net·pair / target impedance / layer / width·spacing / length·mismatch / via count), `pcb_hs_check.py` results and "not evaluated" items (`high-speed-rules.md` section 7)
   - Circuit checklist D1–D16 results: pass / not applicable / needs user decision / not evaluated. Do not record what you could not check as a pass
-  - Files generated
+  - Files generated: the revision folder and its `manifest.json` (SHA-256 per file), and the `export_fab.py` check result
   - Bring-up expected-value table (`bring-up.md`)
   - What a person had to help with by hand
   - What the user must decide
