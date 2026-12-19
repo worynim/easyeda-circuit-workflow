@@ -42,6 +42,7 @@ Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and 
 4. Move the circuit into an empty area away from the title block and frame.
 5. Name the main nets (LED_A, 3V3 …). Put the voltage in power net names (`3V3`, `5V`, `VBAT`; not just `VCC`). Move auto-generated labels if they overlap.
    - Check pin numbers and names against the library symbol or datasheet. Do not write them from memory. If the part is not in the library, stop and ask.
+   - For every pin you choose (MCU GPIO, strapping, ADC, power, connector pins), record the source in the pin table: datasheet title and revision (or URL) and the page or table number (`design-checklist.md` D1). A pin without a source counts as not checked.
    - Mark intentionally unused pins with No-Connect.
    - Name differential pairs as matching `<name>_P`/`<name>_N`, and attach target impedance and length mismatch to high-speed nets as placement notes (L17).
    - Attach intent that the artwork must respect as placement notes: "this C next to the power pin", "this trace max 1 A", "keep away from noise source" (`schematic-rules.md` L16).
@@ -58,6 +59,14 @@ Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and 
    ```bash
    python3 scripts/design_calc.py led --vs 3.3 --vf 2.0 --i 0.005      # also: crystal, ldo, divider, buck, derate
    ```
+
+**Netlist diff on every edit.** Before changing a schematic, save its netlist; after the change, compare and name what was meant to change:
+```bash
+python3 scripts/sch_netlist_diff.py snap review/net_before.json
+# ... edit ...
+python3 scripts/sch_netlist_diff.py diff review/net_before.json --expect U1.5,U1.6,Q2   # pins (U1.5) or whole parts (Q2)
+```
+It compares which pins share a net, not net names, so auto names (`$1N...`) that change by themselves show only as renames. A pin outside `--expect` that joined, left or moved between nets is UNEXPECTED (exit code 1): fix it, or explain why it was meant and add it. Take a new snapshot before the next edit.
 
 **Edit incrementally.** To fix a schematic or PCB, change only what needs changing (move, relabel, replace that part). Never wipe and redraw the whole sheet or board.
 

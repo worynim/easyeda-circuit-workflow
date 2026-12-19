@@ -12,7 +12,7 @@ A [Claude Code](https://claude.com/claude-code) skill for designing boards in **
 
 **Scope**: low-voltage digital and mixed-signal boards, 2 and 4 layers, USB 2.0 / Ethernet-class differential pairs. **Not enough on its own** for mains or high voltage, RF transmit and antenna matching, precision analog, high power, safety/EMC certification, or DDR/PCIe: there the vendor's guides, standards and a specialist review come first, and the skill marks those items as not evaluated.
 
-**Requires** EasyEDA Pro (checked on V4.x), the official [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill) bridge with the "Run API Gateway" extension, and Python 3.9+. **Install**: copy `skills/easyeda-circuit-workflow` to `~/.claude/skills/`, or run `python3 tools/package_skill.py --install`. Fabrication files are only generated; ordering is left to a person.
+**Requires** the EasyEDA Pro desktop client 4.1.70+ (its built-in `easyeda-pro` CLI; checked on 4.1.128) and Python 3.9+. Older clients can still use the official [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill) bridge with the "Run API Gateway" extension (`EASYEDA_BACKEND=bridge`). **Install**: copy `skills/easyeda-circuit-workflow` to `~/.claude/skills/`, or run `python3 tools/package_skill.py --install`. Fabrication files are only generated; ordering is left to a person.
 </details>
 
 ## 지원 범위와 한계
@@ -42,9 +42,10 @@ skills/easyeda-circuit-workflow/
     rule-index.md               규칙 추적표 (자동 생성): 규칙 ID → 문서, 검사 스크립트(RC-/HS-/PL-/SL- 접두사), 테스트, 사람 확인 여부
     bring-up.md                 첫 전원 인가 절차 (기대값 표, 육안 → 무전원 저항 → 전류 제한 → 레일·리셋·클럭 → 인터페이스, 리플 측정)
   scripts/
-    eda_exec.py                 브리지로 EasyEDA에 JS 실행 (결과가 3000자를 넘으면 앞부분만 출력, 전체는 .eda_out/에 저장)
+    eda_exec.py                 EasyEDA에 JS 실행: 내장 CLI(easyeda-pro invoke) 우선, 없으면 브리지 (결과가 3000자를 넘으면 앞부분만 출력, 전체는 .eda_out/에 저장)
     outcap.py                   출력 줄이기 공용 모듈 (--limit/--full, 잘린 목록은 .eda_out/<스크립트>.json, 스냅샷 크기 축소)
     sch_erc.py, sch_layout_check.py   회로도 ERC, 배치 규칙 검사
+    sch_netlist_diff.py         회로도 수정 전후 넷리스트 비교 (의도한 핀 외 연결 변화는 UNEXPECTED, 종료 코드 1)
     easyeda_to_spice.py         EasyEDA 넷리스트 → SPICE (ngspice 실행)
     trace_width.py              IPC-2221 선폭 계산
     design_calc.py              설계 계산 (크리스털 부하 C, LDO 발열, 분압, LED 저항, 벅 인덕터, 디레이팅)
@@ -75,9 +76,9 @@ CHANGELOG.md                    버전별 변경 이력
 
 ## 필요한 것
 
-- EasyEDA Pro (V4.x에서 확인)
-- 공식 [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill)과 그 안의 브리지 서버, EasyEDA 확장 "Run API Gateway"
-  (이 저장소에는 포함하지 않습니다. 해당 저장소의 설치 방법을 따르세요.)
+- EasyEDA Pro 데스크톱 클라이언트 4.1.70 이상 (4.1.128에서 확인). 내장 CLI `easyeda-pro`(중국판 `lceda-pro`)로 연결하므로 따로 설치하거나 켤 것이 없습니다.
+  macOS에서는 `/Applications/EasyEDA-Pro.app/Contents/MacOS/EasyEDA-Pro`이며, PATH에 없으면 스크립트가 이 경로를 찾습니다 (`EASYEDA_CLI`로 지정 가능).
+- 4.1.70보다 오래된 클라이언트: 공식 [easyeda-api-skill](https://github.com/easyeda/easyeda-api-skill)의 브리지 서버와 확장 "Run API Gateway"를 쓰고 `EASYEDA_BACKEND=bridge`로 실행합니다.
 - Python 3.9 이상 (CI에서 3.9와 3.13으로 테스트), (선택) ngspice, (선택) Pillow: 실크 자동 배치용 `pip install pillow`
 
 ### 확인된 버전 조합
@@ -88,7 +89,7 @@ CHANGELOG.md                    버전별 변경 이력
 |---|---|---|---|
 | 1.0.0 | V4.x (빌드 번호 기록 필요) | 기록 필요 | 3.9–3.13 |
 
-연결 순서: 브리지 서버를 먼저 켜고(`node <easyeda-api-skill>/scripts/bridge-server.mjs`) EasyEDA를 실행합니다. 자세한 내용은 `references/api-pitfalls.md`의 "연결" 절에 있습니다.
+연결 확인: EasyEDA Pro를 켠 뒤 `easyeda-pro doctor`가 `"connected":true`인지, `python3 scripts/eda_exec.py --sessions`로 편집기 창(세션)이 보이는지 확인합니다. 창이 여러 개면 `EASYEDA_SESSION=<세션 ID>`를 지정합니다. 자세한 내용(브리지 방식 포함)은 `references/api-pitfalls.md`의 "Connection" 절에 있습니다.
 
 ## 설치
 

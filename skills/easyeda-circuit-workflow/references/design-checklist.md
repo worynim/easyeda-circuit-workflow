@@ -9,7 +9,7 @@ In the report, give each item one of **pass / not applicable / needs user decisi
 
 | # | Check item |
 |---|---|
-| D1 | Symbol pin numbers, names, and package checked against the datasheet (or the module pinout table) |
+| D1 | Symbol pin numbers, names, and package checked against the datasheet (or the module pinout table). The pin table names the source of each chosen pin: datasheet title and revision (or URL) and page or table |
 | D2 | Decoupling on every IC power pin (usually 0.1 µF), bulk C at the power input (10 µF or more) |
 | D3 | Open-drain buses (I2C, etc.) have pull-ups. If a module already has pull-ups, duplication has been checked |
 | D4 | Reset, Enable, and strapping pin states are defined. No floating inputs |
@@ -45,7 +45,7 @@ If you use a module, most of these are inside the module. Check them when placin
 - **Current sensing**: connect the sense amplifier to the shunt with Kelvin (4-wire) traces from the inner edges of the shunt pads, not from the high-current trace. Low-side sensing is simple but lifts the load's GND; high-side sensing needs an amplifier rated for the common-mode voltage and can detect a short to GND. Apply resistor-power derating to the shunt.
 - **Op-amp driving a capacitive load** (long cable, ADC input, large C): a unity-gain buffer is the most likely to oscillate. Add a small series R (tens of Ω) at the output, or choose a part rated for the load; check the datasheet's stability-vs-load graph.
 - **Divider or sensor into an ADC**: the source impedance must let the sample capacitor settle; check the ADC's maximum source impedance, or add a small C at the ADC pin (D7, `design_calc.py divider`).
-- **Pin map with firmware**: keep one pin table (net, MCU pin, function, boot/strap notes) next to the schematic and update it in the same change whenever pins are reassigned (`pcb-rules.md` W21), so firmware and board do not drift apart.
+- **Pin map with firmware**: keep one pin table (net, MCU pin, function, boot/strap notes, datasheet source and page) next to the schematic and update it in the same change whenever pins are reassigned (`pcb-rules.md` W21), so firmware and board do not drift apart.
 - **Reverse-voltage protection** options: Schottky diode (simple, voltage drop) → P-MOSFET (low loss) → ideal-diode controller (lowest loss, more parts). TI SLVAE57.
 
 ## Sources

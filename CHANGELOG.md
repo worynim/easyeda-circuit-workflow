@@ -4,6 +4,25 @@ Versions follow `MAJOR.MINOR.PATCH`: MINOR for new rules, checks or scripts; PAT
 script's options or output change in a way that breaks existing use. Each release gets a git tag `vX.Y.Z`.
 `tools/package_skill.py` reads the top version here into the package.
 
+## 1.2.0 — unreleased
+
+Built-in CLI release: the scripts reach EasyEDA Pro through the client's own CLI instead of a bridge server.
+
+- `eda_exec.py`: new CLI backend (`easyeda-pro invoke --code-file -`, client 4.1.70+), used by every script. Picks the
+  executable from `EASYEDA_CLI`, `PATH` (`easyeda-pro`, `lceda-pro`) or the default install path; the editor window from
+  `EASYEDA_SESSION` or the only live session. Results keep the bridge's `{success, result | error}` shape, so no other
+  script changed. `EASYEDA_BACKEND=bridge` keeps the old bridge; `auto` (default) falls back to it when no CLI is found.
+  New `--sessions` lists editor windows.
+- New `scripts/sch_netlist_diff.py`: `snap` the netlist before a schematic edit, `diff --expect <pins or parts>` after.
+  Compares which pins share a net (auto net renames are not changes) and marks every other change UNEXPECTED (exit 1).
+- Pins need a source: the pin table records the datasheet (title, revision or URL) and page or table for each chosen
+  pin (`design-checklist.md` D1, `workflow-design.md` step 1.5, `SKILL.md` "Always").
+- `api-pitfalls.md` "Connection": CLI setup, sessions, headless projects, help discovery, MCP mode; bridge kept for
+  older clients.
+- Tests: `tests/test_cli.py`.
+- Checked on EasyEDA Pro 4.1.128 (macOS): ERC, sync check, netlist diff, SPICE export and ngspice run, PCB DRC, route
+  check and snapshot through the CLI on a headless session.
+
 ## 1.1.0 — unreleased
 
 Token-use release: the agent reads and prints less per step.

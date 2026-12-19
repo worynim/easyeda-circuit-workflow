@@ -4,6 +4,29 @@ The full API reference is in easyeda-api-skill. This document collects only what
 
 ## Connection
 
+Two ways to reach the editor. `eda_exec.py` (and every script that uses it) picks the built-in CLI when it finds it
+(`EASYEDA_BACKEND=auto|cli|bridge`).
+
+**Built-in CLI (client 4.1.70+, the default)** — nothing to install or start besides the client.
+- Executable: `easyeda-pro` (international) or `lceda-pro` (mainland). On macOS it is
+  `/Applications/EasyEDA-Pro.app/Contents/MacOS/EasyEDA-Pro` and is often not on `PATH`; set `EASYEDA_CLI` to it if
+  the script does not find it.
+- Check: `easyeda-pro doctor` must print `"connected":true,"versionMatch":true`. If not, start the client.
+- Session = one editor window. `python3 scripts/eda_exec.py --sessions` lists them (windows the user opened count too).
+  With one live window the scripts use it; with several, set `EASYEDA_SESSION=<sessionId>`.
+- A project can be opened without a window: `easyeda-pro open --path <project> --headless true` returns a session id;
+  close it afterwards with `easyeda-pro session close --session <id> --destroy`. `.eprj3` folder projects stay in
+  two-way sync with the editor.
+- The JS runs as an async function body, as with the bridge. `ok:true` only means the code ran: throw in the JS when the
+  operation's result is wrong. Code goes through `--code-file -` (stdin), so length is not limited.
+- Discover, do not recall: `easyeda-pro --help`, `easyeda-pro --search <word>`, `easyeda-pro doc api --class-name
+  <Class>` (methods), `... --method-name <m>` (signature), `easyeda-pro doc api --search <word>`. Subcommands take a
+  space (`session list`); `<cmd> <sub> --help` prints the top-level help on 4.1.128, so read `<cmd> --help` instead.
+- MCP: `easyeda-pro --mcp stdio` gives three generic tools (`help`, `discover`, `call`). The scripts here do not need it.
+- PCB scripts read the active document. In a headless session open the PCB first (`eda_exec.open_pcb_js`), as
+  schematic scripts already do with `--page`.
+
+**Bridge (older clients)** — `EASYEDA_BACKEND=bridge`.
 - Bridge server: the user starts it. In auto mode, running it in the background may be refused.
   ```
   node ~/.claude/skills/easyeda-api-skill/scripts/bridge-server.mjs
@@ -15,7 +38,9 @@ The full API reference is in easyeda-api-skill. This document collects only what
   - The Config tab appears only after enabling. Turn on "Allow interactive with external" and "Show at header menu" there.
   - An API Gateway menu then appears to the right of Help, with Reconnect inside it.
   - The extension tries to connect to the bridge only 5 times at startup. If the bridge was started later, press Reconnect.
-- Run: `python3 scripts/eda_exec.py 'return await ...'` or `-f file.js`. On HTTP errors it still shows the response body.
+
+Run: `python3 scripts/eda_exec.py 'return await ...'` or `-f file.js`. Either backend returns `{success, result}` or
+`{success: false, error}`.
 
 ## Confirming results
 
