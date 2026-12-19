@@ -24,7 +24,7 @@ Read only the file for the stage you are in. Do not load every reference up fron
 |---|---|---|
 | Any API call | `references/api-pitfalls.md` (only the section for the editor you use: Connection, Schematic, PCB, routing scripts) | `eda_exec.py` |
 | 0.3–0.5 Requirements, parts | `references/workflow-design.md` (0.3, 0.5), `references/part-selection.md` | `jlc_part_lookup.py`, `design_calc.py derate` |
-| 1 Schematic | `references/workflow-design.md` (1), `references/schematic-rules.md` | `sch_erc.py`, `sch_layout_check.py`, `sch_snap.py`, `design_calc.py` |
+| 1 Schematic | `references/workflow-design.md` (1), `references/schematic-rules.md` | `sch_netlist_diff.py`, `sch_erc.py`, `sch_layout_check.py`, `sch_snap.py`, `design_calc.py` |
 | 1 Circuit review (step 9) | `references/design-checklist.md` | `design_calc.py` |
 | 2 Simulation | `references/workflow-design.md` (2) | `easyeda_to_spice.py` |
 | 3 PCB | `references/workflow-pcb.md`, then rules from `references/pcb-rules.md` | `sync_check.py`, `pcb_ratsnest.py`, `trace_width.py`, `pcb_route_check.py`, `pcb_plan_route.py`, `pcb_route_apply.py`, `pcb_silk_place.py`, `pcb_drc_rules.py`, `pcb_drc.py`, `bom_audit.py`, `export_fab.py` |
@@ -39,6 +39,8 @@ Scripts are in this skill's `scripts/`. `scripts/...` is **relative to the folde
 These hold at every stage, even before the stage file is read:
 - **Edit incrementally**: change only what needs changing; never wipe and redraw a whole sheet or board. Do not touch parts or routing the user drew; report findings on them. On a design the user edited, first read and record the current state.
 - **Confirm by reading back** (netlist, DRC, check scripts), not by API success responses or screenshots.
+- **Netlist diff on every schematic edit**: `sch_netlist_diff.py snap` before, `sch_netlist_diff.py diff --expect <pins or parts>` after. Any UNEXPECTED change is fixed before going on.
+- **Pins have a source**: when choosing or checking a pin, write the datasheet (title, revision or URL) and page or table next to it in the pin table (`design-checklist.md` D1). A pin without a source is not checked.
 - **Numbers have a basis**: trace widths from `trace_width.py`, part values from `design_calc.py`.
 - **Routing apply**: always `pcb_route_apply.py ... --dry-run` first and read it; with hand-edited routing use `--nets` or `--add-only`, not `--replace-all`.
 - **DRC**: audit the rules with `pcb_drc_rules.py` before trusting `pcb_drc.py`. What could not be checked is **not evaluated**, never a pass.
@@ -72,9 +74,10 @@ In step 0.3, check every requirement against this list and write the result ("sp
 ## 0. Check the connection
 
 ```bash
+python3 scripts/eda_exec.py --sessions
 python3 scripts/eda_exec.py 'return await eda.dmt_Project.getCurrentProjectInfo();'
 ```
-If it does not connect, follow the "Connection" section of `api-pitfalls.md`. Ask the user to start the bridge server.
+The scripts use the client's built-in CLI (`easyeda-pro`, client 4.1.70+) and need only the running client. With several editor windows, set `EASYEDA_SESSION`. If it does not connect, follow the "Connection" section of `api-pitfalls.md` (`easyeda-pro doctor`; on older clients, the bridge server).
 
 ## Workflow
 
