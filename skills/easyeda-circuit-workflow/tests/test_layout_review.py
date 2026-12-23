@@ -151,6 +151,15 @@ class ReturnPaths(unittest.TestCase):
         self.assertEqual(len(self.j((600, 960), (600, 1040))), 1)   # too far
         self.assertEqual(len(self.j()), 1)
 
+    def test_unbroken_plane_beats_bridged_cut(self):
+        whole = lr.review(board([self.SIG]))["metrics"]
+        bridged = lr.review(board([self.SIG, line("D", (500, 1000), (1500, 1000), layer=2)],
+                                  [via("GND", 960, 960), via("GND", 960, 1040)]))["metrics"]
+        self.assertEqual(bridged["crossings_bridged"], 1)
+        worse = " ".join(lr.behind(bridged, whole))
+        self.assertIn("cutting the GND-plane side", worse)
+        self.assertIn("crossing such a cut", worse)
+
     def test_which_crossings_count(self):
         vbat = line("VBAT", (1000, 0), (1000, 2000))
         self.assertEqual(self.j(lines=[vbat, line("5V", (800, 1000), (1200, 1000), layer=2)]), [])   # supplies: LR-K instead

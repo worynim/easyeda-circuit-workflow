@@ -52,7 +52,7 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    - Distribute power in branches from the source or bulk C instead of one long chain (W32). One C per N loads → feed line to each C + local line from the C to its N loads (W33). Draw rings as arcs (W34). Power widths: sum loads that run at the same time and widen beyond the minimum when there is room (trace-width procedure).
    - Keep one GND and do not split it. Separate analog and digital by placement (W5).
    - GND vias by job (W35): beside GND pads, beside layer changes, and where the planes need tying. No target for the count.
-   - **Follow the return current (W38)**: for supplies, draw the straight way back to the source and put facing vias where a long cut blocks it; for signals, put GND vias at the corners of every crossing with a trace on the other side (four, at least the two across the cut on one side of the signal).
+   - **Follow the return current (W38)**: an unbroken GND comes first. For each trace on the GND side, first try to remove or shorten the cut (move a part, swap pins, other side), and only then bridge what is left with vias: for supplies, draw the straight way back to the source and put facing vias where a long cut blocks it; for signals, put GND vias at the corners of every crossing with a trace on the other side (four, at least the two across the cut on one side of the signal).
    - No trace between the pads of a small part or under a small power IC; fill with GND (W36).
    - After rebuilding fills, remove floating copper islands and pieces that touch at only one point (W28).
    - Keep switching regulators' high-current loop as small as possible (W25); route USB D+/D− paired and side by side (W26).

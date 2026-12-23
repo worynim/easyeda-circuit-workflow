@@ -145,7 +145,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W35 | pcb-rules.md | Every GND via has a job; judge vias by place, not by count. Jobs: ① beside a GND pad,… | auto | LR-F, LR-G, LR-H | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 | W36 | pcb-rules.md | No trace between the two pads of a resistor, capacitor or other small part, and no… | auto | LR-C |  | test_layout_review.py |
 | W37 | pcb-rules.md | Review the layout yourself before showing it. After DRC and RC-A–K pass, run… | partial |  | pcb_layout_review.py | test_layout_review.py |
-| W38 | pcb-rules.md | Place GND vias by thinking where the return current flows (2-layer boards; 4+ layers:… | auto | LR-J, LR-K | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
+| W38 | pcb-rules.md | Keep the GND whole first; where a cut stays, place GND vias where the return current… | auto | LR-J, LR-K | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 
 134 rules: 35 auto, 14 partial, 85 manual.
 

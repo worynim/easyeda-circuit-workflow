@@ -28,6 +28,7 @@ Checks (printed as LR-A … LR-K):
             Traces that cross close together count as one crossing. Boards with inner layers are not evaluated
   K long cut    a trace of 10 mm or more on the GND-plane side with a stretch where one side of it has no GND tie within
             6 mm that is reachable without crossing a trace: current has to walk around the cut (W38)
+            For J and K, first try to remove or shorten the cut; vias are the repair for what is left (W38)
 
 There is no target for the number of vias: E, F, J and K say where one is missing, G where the planes are loose, H where one does
 nothing. The same numbers as ratios make boards of different size comparable (--ref).
@@ -533,6 +534,8 @@ def review(d):
         return (n - bad) / n if n else None
     m["caps_in_path"] = part(len(f["B"]), len(f["B"]) + len(inpath))
     m["returns_covered"] = part(len(f["E"]), v["changes"])
+    m["cut_mm"] = rc.layer_summary(d)["opposite_side_copper_mm"]
+    m["crossings"] = v["crossings"] if two_sided(d) else None
     m["crossings_bridged"] = part(len(f["J"]), v["crossings"])
     m["gnd_pads_covered"] = part(len(f["F"]), v["gnd_pads"])
     gv = sum(v["jobs"].values()) + len(v["idle"])
@@ -542,8 +545,11 @@ def review(d):
 
 
 # metric: (label, unit, +1 higher is better / -1 lower is better, difference that matters)
-METRICS = {"detour": ("routed / shortest length", "×", -1, 0.05), "caps_in_path": ("supply caps in the path", "%", 1, 0.01),
-           "returns_covered": ("layer changes with a return via", "%", 1, 0.02), "crossings_bridged": ("signal crossings with a return path", "%", 1, 0.02),
+METRICS = {"detour": ("routed / shortest length", "×", -1, 0.05),
+           "caps_in_path": ("supply caps in the path", "%", 1, 0.01),
+           "returns_covered": ("layer changes with a return via", "%", 1, 0.02),
+           "cut_mm": ("traces cutting the GND-plane side", " mm", -1, 10), "crossings": ("signals crossing such a cut", "", -1, 0.5),
+           "crossings_bridged": ("signal crossings with a return path", "%", 1, 0.02),
            "gnd_pads_covered": ("GND pads with a via nearby", "%", 1, 0.02),
            "tie_median_mm": ("GND plane to nearest via, median", " mm", -1, 0.3), "tie_95_mm": ("GND plane to nearest via, 95 %", " mm", -1, 0.5),
            "gnd_vias_with_job": ("GND vias with a job", "%", 1, 0.02), "bundled": ("related nets side by side", "%", 1, 0.05),
@@ -612,7 +618,8 @@ def main():
             print("\nBehind the reference: " + ("; ".join(r["behind"]) or "nothing"))
         if was_cut:
             outcap.note_saved(outcap.save_full(r, "pcb_layout_review"))
-        print("\nFix each finding or write down why it stays (W37). A finding whose cause is a part position is fixed by moving the part.")
+        print("\nFix each finding or write down why it stays (W37). A finding whose cause is a part position is fixed by moving the part.\n"
+              "For LR-J and LR-K, remove or shorten the cut first; add vias only for what is left (W38).")
     raise SystemExit(1 if a.strict and any(r["findings"].values()) else 0)
 
 
