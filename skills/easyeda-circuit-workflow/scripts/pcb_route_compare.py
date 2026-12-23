@@ -10,7 +10,7 @@ Usage:
 Reading the open PCB saves new_dump.json, runs pcb_route_check.py and pcb_drc.py (DRC saves the document, nothing else
 changes), and takes top/bottom snapshots (new_top.png, new_bottom.png). If --base-images holds top.png / bottom.png
 taken the same way, it also writes side_top.png / side_bottom.png (needs Pillow).
-Report: <out>/compare.md with totals, W16 numbers (non-GND copper per side, GND fill pieces per side, signal vias),
+Report: <out>/compare.md with the layout quality numbers of both versions (pcb_layout_review.py), totals, W16 numbers (non-GND copper per side, GND fill pieces per side, signal vias),
 copper fills, keepout regions, and the nets whose length, vias or widths changed.
 Units: dumps are mil, the report is mm.
 """
@@ -25,6 +25,7 @@ from collections import defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pcb_route_check as rc  # noqa: E402
+import pcb_layout_review as quality  # noqa: E402
 from pcb_geom import MM  # noqa: E402
 
 
@@ -95,6 +96,10 @@ def fmt(t):
     return f"{sum(t['L'].values()):.1f} ({L}) v{t['vias']} b{t['bends']} w{','.join(map(str, sorted(t['w'])))}"
 
 
+def jobs_text(q):
+    return " / ".join(str(v) for v in [*q["jobs"].values(), len(q["findings"]["H"])])
+
+
 def changed(x, y):
     if not x or not y:
         return True
@@ -123,7 +128,13 @@ def report(A, B, base_name, new_name, checks=""):
     ka, kb = geometry_keys(A), geometry_keys(B)
     wa, wb = rc.layer_summary(A), rc.layer_summary(B)
     rows = [f"| {n} | {fmt(sa.get(n))} | {fmt(sb.get(n))} |" for n in sorted(set(sa) | set(sb)) if changed(sa.get(n), sb.get(n))]
+    qa, qb = quality.review(A), quality.review(B)
     md = ["# Routing comparison: baseline vs. new", "", f"baseline `{base_name}` / new `{new_name}`", "",
+          "## Layout quality", "", "Judge by this table. Counts under Totals (traces, vias) are facts, not scores.", "",
+          "| Item | baseline | new |", "|---|---|---|",
+          *(f"| {' | '.join(r)} |" for r in quality.metric_rows(qa["metrics"], qb["metrics"])),
+          f"| GND vias: beside pad / return / plane / no job | {jobs_text(qa)} | {jobs_text(qb)} |", "",
+          "Baseline behind new: " + ("; ".join(quality.behind(qa["metrics"], qb["metrics"])) or "nothing").replace("reference", "new"), "",
           "## Totals", "", "| Item | baseline | new |", "|---|---|---|",
           f"| traces | {len(A['lines'])} | {len(B['lines'])} |",
           f"| non-GND copper top / bottom mm | {wa['top_mm']} / {wa['bottom_mm']} | {wb['top_mm']} / {wb['bottom_mm']} |",

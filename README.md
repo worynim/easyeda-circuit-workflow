@@ -39,7 +39,7 @@ skills/easyeda-circuit-workflow/
     api-pitfalls.md             EasyEDA API를 쓰며 막혔던 점과 우회법
     part-selection.md           부품 선정 규칙: 전기적 적합성(기능·디레이팅·수명·풋프린트) 먼저, 그다음 JLCPCB 재고 → Basic → Preferred → 총비용
     design-checklist.md         회로 검토 체크리스트 D1–D16 (디커플링, 풀업, 스트래핑, 풋프린트, 발열, 시험용 패드, 디레이팅 등)
-    rule-index.md               규칙 추적표 (자동 생성): 규칙 ID → 문서, 검사 스크립트(RC-/HS-/PL-/SL- 접두사), 테스트, 사람 확인 여부
+    rule-index.md               규칙 추적표 (자동 생성): 규칙 ID → 문서, 검사 스크립트(RC-/LR-/HS-/PL-/SL- 접두사), 테스트, 사람 확인 여부
     bring-up.md                 첫 전원 인가 절차 (기대값 표, 육안 → 무전원 저항 → 전류 제한 → 레일·리셋·클럭 → 인터페이스, 리플 측정)
   scripts/
     eda_exec.py                 EasyEDA에 JS 실행: 내장 CLI(easyeda-pro invoke) 우선, 없으면 브리지 (결과가 3000자를 넘으면 앞부분만 출력, 전체는 .eda_out/에 저장)
@@ -55,9 +55,10 @@ skills/easyeda-circuit-workflow/
     export_fab.py               Gerber/BOM/좌표 파일 출력, 리비전 폴더·manifest, 레이어·부품 수 검사
     jlc_part_lookup.py          JLCPCB 부품 검색 (재고·Basic·가격 순 정렬, jlcsearch API)
     sync_check.py               회로도 넷리스트 ↔ PCB 패드 넷 비교 (importChanges 전후)
-    pcb_ratsnest.py             배치 비교: 2핀 신호 넷 직선 연결선 교차 수·길이 합 (회로도 넷을 Unique ID로 맞춤, 배선 전)
+    pcb_ratsnest.py             배치 비교: 연결선 교차 수·길이 합 (2핀 신호, 전체 신호, 전원), --chain 으로 전원 길이 되돌아가는지 검사 (회로도 넷을 Unique ID로 맞춤, 배선 전)
     pcb_route_check.py          배선 요약과 PASS/FAIL 검사 A–K (각도, 떠 있는 선, 꺾임, SMD 진입·출구, 간격, 비아-패드, 외곽, 떠 있는 구리). 내층 포함
     pcb_route_compare.py        배선 기준본 ↔ 수정본 비교 (면별 GND 외 구리, GND 조각 수, 신호 비아, 채움, 금지 구역, 넷별 변화)
+    pcb_layout_review.py        배선 품질 자가 검토 LR-A–I (돌아가는 선, 커패시터를 비켜 가는 전원, 작은 부품 밑 배선, 비아의 역할과 빈자리, 나란히 가지 않는 선). --ref 로 기준 보드와 비교
     pcb_hs_check.py             고속·차동 넷 검사 A–H (쌍 길이차, 비아, 결합, 기준면 연속, 리턴 비아, 간격, 스텁, 외곽)
     pcb_geom.py                 패드 모양(회전한 사각·타원)과 거리 계산 (검사 스크립트 공용)
     pcb_plan_route.py           계획 배선 JSON 검사 + GND 스티칭 비아 → route_out.json

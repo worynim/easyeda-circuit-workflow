@@ -9,6 +9,7 @@ Step 4 of the workflow in `SKILL.md`. Read this file before writing the final re
   - Board size
   - Per-net trace-width table: net / expected current / margin (×1·×2) / IPC width / floor / applied width; power rails also length / allowed drop / expected drop / vias per layer change
   - ERC, DRC, and layout check results (DRC as a list of violations, routing check as a PASS/FAIL table), with the design-rule audit table from `pcb_drc_rules.py` (rule name, values used, WARN / NOT EVALUATED items)
+  - Layout review (`pcb_layout_review.py`): where the layout is still weaker than the reference board, then each remaining LR finding with its reason. Do not present via or trace counts as a merit
   - W16 numbers: GND side, its non-GND copper length, GND fill pieces per layer, signal via count
   - Parts table: Designator / part / LCSC number / Basic·Preferred·Extended / stock / unit price (modules: "bought separately")
   - For parts chosen among several candidates (ICs, regulators, connectors, anything not a plain R/C): the candidates dropped and why (fit step 1–4 failed, out of stock, Extended), and the total-cost comparison when cost decided it
