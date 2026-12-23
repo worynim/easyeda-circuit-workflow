@@ -27,7 +27,7 @@ Read only the file for the stage you are in. Do not load every reference up fron
 | 1 Schematic | `references/workflow-design.md` (1), `references/schematic-rules.md` | `sch_netlist_diff.py`, `sch_erc.py`, `sch_layout_check.py`, `sch_snap.py`, `design_calc.py` |
 | 1 Circuit review (step 9) | `references/design-checklist.md` | `design_calc.py` |
 | 2 Simulation | `references/workflow-design.md` (2) | `easyeda_to_spice.py` |
-| 3 PCB | `references/workflow-pcb.md`, then rules from `references/pcb-rules.md` | `sync_check.py`, `pcb_ratsnest.py`, `trace_width.py`, `pcb_route_check.py`, `pcb_plan_route.py`, `pcb_route_apply.py`, `pcb_silk_place.py`, `pcb_drc_rules.py`, `pcb_drc.py`, `pcb_layout_review.py`, `bom_audit.py`, `export_fab.py` |
+| 3 PCB | `references/workflow-pcb.md`, then rules from `references/pcb-rules.md` | `sync_check.py`, `pcb_ratsnest.py`, `trace_width.py`, `pcb_route_check.py`, `pcb_plan_route.py`, `pcb_route_apply.py`, `pcb_silk_place.py`, `pcb_drc_rules.py`, `pcb_drc.py`, `pcb_layout_review.py`, `pcb_return_path.py`, `bom_audit.py`, `export_fab.py` |
 | 3 with 4+ layers, high-speed or differential pairs (USB HS, Ethernet, HDMI, MIPI, fast clocks) | `references/high-speed-rules.md` | `pcb_hs_check.py` |
 | 4 Report, new rules | `references/workflow-report.md`; `references/rule-index.md` (generated) for which rules no script checks | `tools/rule_index.py` (in the repository) |
 | Boards arrived | `references/bring-up.md` | |
@@ -43,7 +43,7 @@ These hold at every stage, even before the stage file is read:
 - **Pins have a source**: when choosing or checking a pin, write the datasheet (title, revision or URL) and page or table next to it in the pin table (`design-checklist.md` D1). A pin without a source is not checked.
 - **Numbers have a basis**: trace widths from `trace_width.py`, part values from `design_calc.py`.
 - **Routing apply**: always `pcb_route_apply.py ... --dry-run` first and read it; with hand-edited routing use `--nets` or `--add-only`, not `--replace-all`.
-- **Judge a layout by position and purpose, not by counts** (vias, traces): run `pcb_layout_review.py`, improve, and only then show it.
+- **Judge a layout by position and purpose, not by counts** (vias, traces): run `pcb_layout_review.py`, improve, and only then show it. After each routing edit compare every signal with the state before (`pcb_return_path.py --base`, W39); a better total can hide a worse signal.
 - **DRC**: audit the rules with `pcb_drc_rules.py` before trusting `pcb_drc.py`. What could not be checked is **not evaluated**, never a pass.
 - **Do not order or upload** fabrication files.
 

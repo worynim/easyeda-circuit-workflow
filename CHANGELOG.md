@@ -11,20 +11,22 @@ Layout quality release: a board is no longer "done" at DRC 0. The rules now judg
 - New `scripts/pcb_layout_review.py` (LR-A–LR-K): detours, supply caps as stubs (and which parts sit on each side of a cap),
   traces under small parts, traces wider than their pad, missing return and pad vias, loose GND plane areas, GND vias with no
   job, related nets that run apart, signal crossings without a return path, long plane cuts tied on one side only. `--ref <dump>` compares with a board the user finished by hand.
+- New `scripts/pcb_return_path.py`: extra length each signal's return current walks around GND cuts, through the GND of both
+  sides. `--base <dump before the edit>` lists the signals that got worse and better, not only the total.
 - `pcb_ratsnest.py`: also counts crossings and length of multi-pin signal nets and power nets (before, shared clocks, buses
   and supplies were left out), and `--chain J1 SW1 U2 ...` shows where the power path turns back. The two-pin line and
   `--max` are unchanged, except that VBAT, VSYS, VLED, VOUT and names such as MIC_3V3 now count as power.
 - `pcb_plan_route.py` stitching: places GND vias beside layer changes and GND pads, at signal crossings and across long cuts, then ties the planes on a grid; a blocked
   grid point moves to the nearest free spot. **Default change**: `grid_mm` 4 → 8, `along_mm` 4 → 0 (new `along_nets`,
   `near_pads`, `crossings`, `cuts`). Plans that set these values keep them.
-- `pcb_route_compare.py`: "Layout quality" table for both versions ahead of the counts.
+- `pcb_route_compare.py`: "Layout quality" and "Return path per signal" tables for both versions ahead of the counts.
 - `pcb_route_check.py` RC-K: takes the pour outline's line width into account, so pieces that touch through it are no longer
   reported as floating. Needs a new dump (`--save`).
 - Rules: new P23 (power path laid out first), P24 (small parts beside a pin row stand parallel), W35 (vias by job), W36 (no
-  trace between the pads of a small part or under a small power IC), W37 (self-review before showing), W38 (an unbroken GND first, then GND vias where the return current flows). P18, W7, W16, W18 changed: no
+  trace between the pads of a small part or under a small power IC), W37 (self-review before showing), W38 (an unbroken GND first, then GND vias where the return current flows), W39 (every trace has a reason; check all signals after each edit). P18, W7, W16, W18 changed: no
   "fewer vias" goal, no fixed 4 mm stitching.
-- Tests: `tests/test_layout_review.py`.
-- Not yet run on a real board through EasyEDA: `pcb_layout_review.py`, the pour line width in the dump.
+- Tests: `tests/test_layout_review.py`, `tests/test_return_path.py`.
+- Not yet run on a real board through EasyEDA: `pcb_layout_review.py`, `pcb_return_path.py`, the pour line width in the dump.
 
 ## 1.2.0 — unreleased
 

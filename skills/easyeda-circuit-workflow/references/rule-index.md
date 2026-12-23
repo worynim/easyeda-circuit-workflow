@@ -123,7 +123,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W13 | pcb-rules.md | When passing another net between neighboring pins of the same part, check that… | manual |  |  |  |
 | W14 | pcb-rules.md | No traces on the same side under parts whose body sits on the board (modules, tact… | auto | PL-K |  | test_apply.py, test_checks.py, test_layout_review.py |
 | W15 | pcb-rules.md | Do not use the autorouter's result as is. First decide a route plan (per-net exit… | auto | LR-I | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
-| W16 | pcb-rules.md | 2-layer boards (4+ layers: high-speed-rules.md M2–M7): gather signals on one side and… | partial |  | pcb_route_check.py, pcb_route_compare.py | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py |
+| W16 | pcb-rules.md | 2-layer boards (4+ layers: high-speed-rules.md M2–M7): gather signals on one side and… | partial |  | pcb_route_check.py, pcb_route_compare.py | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py, test_return_path.py |
 | W17 | pcb-rules.md | Signals do not graze past pads; they branch into the pad (T-branch). Exception: a… | manual |  |  |  |
 | W18 | pcb-rules.md | Make return paths with GND stitching vias: ① a GND via within 2 mm of every via where… | auto | LR-E | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 | W19 | pcb-rules.md | Separate noisy traces from sensitive ones. Between switching nodes, PWM, motor/speaker… | manual |  |  |  |
@@ -145,9 +145,10 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W35 | pcb-rules.md | Every GND via has a job; judge vias by place, not by count. Jobs: ① beside a GND pad,… | auto | LR-F, LR-G, LR-H | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 | W36 | pcb-rules.md | No trace between the two pads of a resistor, capacitor or other small part, and no… | auto | LR-C |  | test_layout_review.py |
 | W37 | pcb-rules.md | Review the layout yourself before showing it. After DRC and RC-A–K pass, run… | partial |  | pcb_layout_review.py | test_layout_review.py |
-| W38 | pcb-rules.md | Keep the GND whole first; where a cut stays, place GND vias where the return current… | auto | LR-J, LR-K | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
+| W38 | pcb-rules.md | Keep the GND whole first; where a cut stays, place GND vias where the return current… | auto | LR-J, LR-K | pcb_plan_route.py, pcb_return_path.py | test_apply.py, test_checks.py, test_layout_review.py, test_return_path.py |
+| W39 | pcb-rules.md | Every trace has a reason, also a single one. Before drawing or moving a trace, compare… | partial |  | pcb_return_path.py, pcb_route_compare.py | test_checks.py, test_layout_review.py, test_return_path.py |
 
-134 rules: 35 auto, 14 partial, 85 manual.
+135 rules: 35 auto, 15 partial, 85 manual.
 
 ## Checks
 

@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pcb_route_check as rc  # noqa: E402
 import pcb_layout_review as quality  # noqa: E402
+import pcb_return_path as rpath  # noqa: E402
 from pcb_geom import MM  # noqa: E402
 
 
@@ -100,6 +101,18 @@ def jobs_text(q):
     return " / ".join(str(v) for v in [*q["jobs"].values(), len(q["findings"]["H"])])
 
 
+def return_rows(A, B):
+    """W39: extra return length net by net. The total can improve while single signals get worse."""
+    old, new = rpath.detours(A), rpath.detours(B)
+    if old is None or new is None:
+        return ["Return path per signal: not evaluated (needs a 2-layer board with GND fills in both dumps)", ""]
+    c = rpath.compare(old, new)
+    rows = [f"| {n} | {x} | {y} | {k} |" for k in ("worse", "better") for n, x, y in c[k]]
+    return ["## Return path per signal (extra mm around GND cuts, W39)", "",
+            f"Total {c['total'][0]} → {c['total'][1]} mm. A worse net needs another candidate or a written reason.", "",
+            "| net | baseline | new | |", "|---|---|---|---|", *(rows or ["| (no difference) | | | |"]), ""]
+
+
 def changed(x, y):
     if not x or not y:
         return True
@@ -135,6 +148,7 @@ def report(A, B, base_name, new_name, checks=""):
           *(f"| {' | '.join(r)} |" for r in quality.metric_rows(qa["metrics"], qb["metrics"])),
           f"| GND vias: beside pad / return / crossing / plane / no job | {jobs_text(qa)} | {jobs_text(qb)} |", "",
           "Baseline behind new: " + ("; ".join(quality.behind(qa["metrics"], qb["metrics"])) or "nothing").replace("reference", "new"), "",
+          *return_rows(A, B),
           "## Totals", "", "| Item | baseline | new |", "|---|---|---|",
           f"| traces | {len(A['lines'])} | {len(B['lines'])} |",
           f"| non-GND copper top / bottom mm | {wa['top_mm']} / {wa['bottom_mm']} | {wb['top_mm']} / {wb['bottom_mm']} |",
