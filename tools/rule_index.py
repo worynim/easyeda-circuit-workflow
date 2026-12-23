@@ -9,7 +9,7 @@ Usage:
 Sources:
 - Rules: table rows "| <ID> | ..." in references/*.md (IDs like W16, P8, M2, DP3, D16, L13, R3, S2, H5).
 - Checks: the "Checks" section of a script docstring, one line per check letter, with the rule IDs it covers in
-  parentheses. Check IDs carry a script prefix (RC- pcb_route_check, HS- pcb_hs_check, PL- pcb_plan_route) so they
+  parentheses. Check IDs carry a script prefix (RC- pcb_route_check, LR- pcb_layout_review, HS- pcb_hs_check, PL- pcb_plan_route) so they
   never look like rule IDs. sch_layout_check.py lists rule IDs inline.
 - Partial support: any other script that names the rule ID (calculators, audits): the script helps, a person judges.
 - Tests: test files that import the script.
@@ -25,7 +25,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", 
 OUT = os.path.join(ROOT, "references", "rule-index.md")
 RULE_ROW = re.compile(r"^\|\s*\*{0,2}([A-Z]{1,2}\d+[a-z]?)\*{0,2}\s*\|\s*(.+?)\s*\|")
 RULE_ID = re.compile(r"\b((?:DP|[DHLMPRSW])\d+)\b")
-CHECK_SCRIPTS = {"pcb_route_check.py": "RC", "pcb_hs_check.py": "HS", "pcb_plan_route.py": "PL"}
+CHECK_SCRIPTS = {"pcb_route_check.py": "RC", "pcb_layout_review.py": "LR", "pcb_hs_check.py": "HS", "pcb_plan_route.py": "PL"}
 
 
 def rules():
@@ -135,7 +135,7 @@ def build():
              "again (CI fails when this file is out of date).", "",
              "Status: **auto** = a check script flags violations · **partial** = a script computes or lists, a person judges ·",
              "**manual** = a person checks it (in the report, write pass / not applicable / not evaluated, never an unchecked pass).",
-             "Check IDs carry a script prefix: RC- `pcb_route_check.py`, HS- `pcb_hs_check.py`, PL- `pcb_plan_route.py`,",
+             "Check IDs carry a script prefix: RC- `pcb_route_check.py`, LR- `pcb_layout_review.py`, HS- `pcb_hs_check.py`, PL- `pcb_plan_route.py`,",
              "SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the bare letters.", "",
              "## Rules", "", "| Rule | Where | Rule (short) | Status | Checks | Scripts (partial) | Tests |", "|---|---|---|---|---|---|---|"]
     order = lambda r: (re.match(r"[A-Z]+", r).group(), int(re.search(r"\d+", r).group()))  # noqa: E731

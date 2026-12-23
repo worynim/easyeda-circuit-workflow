@@ -16,7 +16,11 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    - Crystal next to the MCU, ESD protection next to the connector (P13, P14).
    - No copper or parts under and in front of a wireless module's antenna; check where the antenna really is first (P7).
    - Group each functional block and put the block where its links are shortest, not necessarily next to the MCU (P20). Controls go where they are easy to operate with short wiring (P21). Count module stand-off height (pin headers) in clearance checks (P22).
-   - Decide positions while thinking about routing. Sketch the main power paths, and if they tangle, fix the placement first (P9).
+   - Decide positions while thinking about routing. **Lay out the power path first**: battery or input → switch → regulator → bulk C → loads, each part on the way to the next (P23). If the path turns back, tangles or would hop to the other side, move the part, not the trace (P9). Small parts beside a pin row stand parallel (P24).
+     ```bash
+     python3 scripts/pcb_ratsnest.py --chain J1 SW1 U2 U5   # crossings and length of all nets; does the power path turn back?
+     ```
+   - Make two placement candidates for the part of the board that decides the routing (power block, main module, pin row), compare them with the numbers of `pcb_ratsnest.py` (two-pin, all signal, power, chain), and go on with the better one.
    - **Repeated channels**: place them as strips in signal-flow order (source row → driver row → connector row → edge), equal pitch and rotation, facing pins aligned (P16, P17). Reassign interchangeable pins in the schematic to remove crossings instead of rotating or adding vias (W21), and report the firmware effect. Count ratsnest crossings and total length before the review with `scripts/pcb_ratsnest.py` (P18).
    - **Review a placement screenshot once before routing.**
 4. **Calculate trace width per net from current.** Do not use arbitrary values.
@@ -47,7 +51,15 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    - Make bypass/bulk caps pass in the order "power trace → C → power pin"; a C on a side stub does not count. This order is set by placement, so put the C between the supply side and the power pin (W24, P9). After routing, check every power-rail cap (in-path or stub).
    - Distribute power in branches from the source or bulk C instead of one long chain (W32). One C per N loads → feed line to each C + local line from the C to its N loads (W33). Draw rings as arcs (W34). Power widths: sum loads that run at the same time and widen beyond the minimum when there is room (trace-width procedure).
    - Keep one GND and do not split it. Separate analog and digital by placement (W5).
-   - GND stitching vias: beside signal vias that change layers, beside long traces, and in a grid in empty areas.
+   - GND vias by job (W35): beside GND pads, beside layer changes, and where the planes need tying. No target for the count.
+   - **Follow the return current (W38)**: an unbroken GND comes first. For each trace on the GND side, first try to remove or shorten the cut (move a part, swap pins, other side), and only then bridge what is left with vias: for supplies, draw the straight way back to the source and put facing vias where a long cut blocks it; for signals, put GND vias at the corners of every crossing with a trace on the other side (four, at least the two across the cut on one side of the signal).
+   - **Each trace has a reason (W39)**: compare candidates before drawing. After every edit, also a small one, rebuild the fills and compare all nets, supplies included, with the state before:
+     ```bash
+     python3 scripts/pcb_route_check.py --save after.json
+     python3 scripts/pcb_return_path.py --from after.json --base before.json   # which nets got a longer return path?
+     ```
+     A worse net means another candidate, or a written reason. Keep the best version, not the latest one. Collect small fixes into one edit, and stop when what remains has a sound reason: good enough with a reason beats endless rework.
+   - No trace between the pads of a small part or under a small power IC; fill with GND (W36).
    - After rebuilding fills, remove floating copper islands and pieces that touch at only one point (W28).
    - Keep switching regulators' high-current loop as small as possible (W25); route USB D+/D− paired and side by side (W26).
    - **Route high-speed and differential nets first**, over an unbroken reference plane: do not cross gaps in the plane (H2), add a GND via within 2 mm when changing layers (H3), no stubs or test points (H8). Route a differential pair together on the same layer at constant spacing, match length mismatch near where it arises, and give P and N the same number of vias (DP2–DP5). On 4 layers, put no traces on the GND plane layer (M3).
@@ -67,6 +79,12 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    ```
    **Audit the rules before trusting DRC**: 0 violations against loose rules proves nothing. `pcb_drc_rules.py` reads the current rule configuration and compares the loosest clearance, track width, via and board-edge values with the fab minimum (FAIL) and this skill's targets (WARN); kinds it cannot read are NOT EVALUATED, never a pass. Fix FAIL rules (Design → Design Rules) before running DRC, and report WARN and NOT EVALUATED items with the DRC result. With differential pairs or impedance nets, also confirm their net-class rules (width, gap) match the impedance calculator.
    Confirm 0 DRC violations. If exceptions remain, write down the cause and ask the user how to handle them.
+   **Then review the layout quality yourself, before showing it (W37).** DRC 0 is where this starts, not the end:
+   ```bash
+   python3 scripts/pcb_route_check.py --save pcb_dump.json
+   python3 scripts/pcb_layout_review.py --from pcb_dump.json [--ref <dump of a board the user finished by hand>]
+   ```
+   It lists detours, supply caps as stubs, traces under small parts, traces wider than pads, missing return and pad vias, loose plane areas, vias with no job, related nets that run apart, crossings without a return path and long cuts tied on one side only (LR-A–LR-K). Look at each layer image as well. Fix the findings, starting with those a part move solves, and run it again. Show the board after one or two rounds, when every remaining finding and every number behind the reference has a reason.
    Before the user edits the routing, keep this state as a baseline (dump, snapshots, check results). After their edit, compare and learn from it (`pcb-rules.md` "Review method"):
    ```bash
    python3 scripts/pcb_route_compare.py review/route_v1/pcb_dump.json --base-images review/route_v1

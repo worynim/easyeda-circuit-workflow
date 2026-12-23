@@ -29,7 +29,7 @@ class RuleIndex(unittest.TestCase):
 
     def test_check_ids_have_prefix(self):
         for cid in rule_index.checks():
-            self.assertRegex(cid, r"^(RC|HS|PL|SL)-")
+            self.assertRegex(cid, r"^(RC|LR|HS|PL|SL)-")
 
 
 class Package(unittest.TestCase):

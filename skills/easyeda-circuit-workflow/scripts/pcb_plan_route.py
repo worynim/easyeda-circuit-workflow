@@ -18,11 +18,16 @@ Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom / 15–44 inner 1–
   "keepouts": [{"name": "module body", "layers": [1], "box": [x0, y0, x1, y1], "vias": true}],
   "routes": [{"net": "VSYS", "layer": 2, "width_mm": 0.6, "points": [[x, y], [x, y], ...]}],
   "vias": [{"net": "3V3", "x": 440, "y": 1290}, {"net": "VSYS", "x": 0, "y": 0, "d_mm": 1.0, "hole_mm": 0.5}],
-  "stitch": {"net": "GND", "near_vias": true, "along_mm": 4, "grid_mm": 4}   # if omitted, no stitching
+  "stitch": {"net": "GND", "near_vias": true, "crossings": true, "near_pads": true, "cuts": true, "grid_mm": 8, "along_mm": 0}
+                                             # if "stitch" is omitted, no stitching
 }
 - Put the first and last point of a path on a pad center or a via. Where the layer changes, list a via in vias.
 - keepouts: same side under parts whose body sits on the board (W14), in front of antennas, etc. The pad entry section within pad_entry_mm of a pad center is allowed.
   With "vias": true, no vias either in that zone (W22).
+- stitch places GND vias by purpose (W35, W38): beside layer changes, at the corners of signal crossings (the pair across the
+  cut first, up to four), beside GND SMD pads (they connect through the GND pour on the pad's side), facing each other across
+  long cuts of the GND-plane side, then a grid that ties the planes. A blocked grid point moves to the nearest free spot. along_mm adds
+  vias along long traces of the nets in "along_nets" (all nets if left out); use it for clocks and other noisy nets only.
 - Use trace widths decided with trace_width.py.
 - Layers: a route on a layer that is not copper, or that the PCB does not have (dump copperLayers), is a failure (PL-L).
   pcb_route_apply.py erases top, bottom and every inner layer the plan draws on, so plan inner-layer routes here too,
@@ -40,6 +45,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pcb_layout_review as quality  # noqa: E402
 import pcb_route_check as rc  # noqa: E402
 from pcb_geom import MM, Pad, dist, point_seg_dist  # noqa: E402
 
@@ -108,9 +114,11 @@ def pad_hole(q, p):
     return float(h) if isinstance(h, (int, float)) and h > 0 else 0.6 * min(p.w, p.h)
 
 
-def add_stitching(d, plan, r):
-    """GND stitching vias (W18): ① beside signal/power vias that change layers ② along long traces ③ grid in empty areas. Returns the list of vias added."""
+def add_stitching(d, plan, r, dump_layers=None):
+    """GND vias by purpose (W18, W35, W38): ① beside signal/power vias that change layers, at signal crossings ② beside GND
+    SMD pads, across long cuts ③ along long traces when asked ④ grid that ties the planes. A spot that already has a tie gets no second one. Returns the vias added."""
     st = plan.get("stitch")
+    dump_layers = {"copperLayers": (dump_layers or {}).get("copperLayers")}
     if not st:
         return []
     net = st.get("net", "GND")
@@ -160,10 +168,51 @@ def add_stitching(d, plan, r):
                         break
                 if done:
                     break
-    step = st.get("along_mm", 4) * MM
-    if step:  # ② along long traces
+    ties = [(p.x, p.y) for p in pads if p.net == net and not p.smd] + [(v["x"], v["y"]) for v in d["vias"] if v["net"] == net]
+
+    def tied(x, y, gap):
+        return any(dist((x, y), t) < gap for t in ties + [(v["x"], v["y"]) for v in added])
+
+    def all_ties():
+        return ties + [(v["x"], v["y"]) for v in added]
+
+    outer = quality.two_sided(dict(dump_layers, lines=d["lines"]))
+    if st.get("crossings", True) and outer:  # ① return path over a crossed trace: the pair across the cut first, then the others
+        for c in quality.crossings(d):
+            spots = [(c["at"][0] + g * MM * math.cos(k * math.pi / 12), c["at"][1] + g * MM * math.sin(k * math.pi / 12))
+                     for g in (0.7, 0.9, 1.1, 1.4, 1.7, 2.1, 2.5, 3.0, 3.6) for k in range(24)]
+            spots = [q for q in spots if quality.nearest(q, c["pts"]) <= quality.CROSS_NEAR]
+            tied_at = quality.corners_tied(c, all_ties())
+            free = {k: next((q for q in spots if quality.corner(c, q) == k and ok(*q, 0.9 * MM)), None)
+                    for k in ((1, 1), (1, -1), (-1, 1), (-1, -1)) if k not in tied_at}
+            have = tied_at | {k for k, q in free.items() if q}
+            if quality.bridged(have):   # without a pair on one side of the signal, single vias here would not help
+                for k, q in free.items():
+                    if q:
+                        put(*q)
+    if st.get("near_pads", True):  # ② at the edge of GND SMD pads
+        for p in [p for p in pads if p.smd and p.net == net]:
+            if any(p.edge_dist(t) <= 2 * MM for t in ties + [(v["x"], v["y"]) for v in added]):
+                continue
+            spots = [(p.x + (p.radius() + g * MM) * math.cos(k * math.pi / 8), p.y + (p.radius() + g * MM) * math.sin(k * math.pi / 8))
+                     for g in (0.6, 0.9, 1.3, 1.8) for k in range(16)]
+            spot = min((q for q in spots if p.edge_dist(q) <= 2 * MM and ok(*q, 1.1 * MM)), key=p.edge_dist, default=None)
+            if spot:
+                put(*spot)
+    if st.get("cuts", True) and outer:  # ② across long cuts of the GND-plane side, one on each side
+        _, walls, sides = quality.cut_sides(d)
+        for _, _, p in sides:
+            if any(dist(p, t) <= quality.TIE_GAP and quality.in_sight(p, t, walls) for t in all_ties()):
+                continue
+            spots = [(p[0] + g * MM * math.cos(k * math.pi / 8), p[1] + g * MM * math.sin(k * math.pi / 8))
+                     for g in (0, 0.3, 0.6, 1.0, 1.5) for k in range(16 if g else 1)]
+            spot = next((q for q in spots if quality.in_sight(p, q, walls) and ok(*q, 0.9 * MM)), None)
+            if spot:
+                put(*spot)
+    step = st.get("along_mm", 0) * MM
+    if step:  # ③ along long traces of the chosen nets
         for l in d["lines"]:
-            if l["net"] == net:
+            if l["net"] == net or l["net"] not in st.get("along_nets", [l["net"]]):
                 continue
             L = dist(l["a"], l["b"])
             if L < step:
@@ -177,14 +226,18 @@ def add_stitching(d, plan, r):
                     if ok(x, y, step * 0.7):
                         put(x, y)
                         break
-    grid = st.get("grid_mm", 4) * MM
-    if grid and board:  # ③ grid in empty areas
+    grid = st.get("grid_mm", 8) * MM
+    if grid and board:  # ④ grid that ties the planes; a blocked point moves to the nearest free spot
+        shifts = [(0, 0)] + [(q * grid * math.cos(k * math.pi / 4), q * grid * math.sin(k * math.pi / 4))
+                             for q in (0.12, 0.24, 0.36) for k in range(8)]
         y = board[1] + grid / 2
         while y < board[3]:
             x = board[0] + grid / 2
             while x < board[2]:
-                if ok(x, y, grid * 0.9):
-                    put(x, y)
+                if not tied(x, y, grid * 0.6):
+                    spot = next(((x + dx, y + dy) for dx, dy in shifts if ok(x + dx, y + dy, grid * 0.5)), None)
+                    if spot:
+                        put(*spot)
                 x += grid
             y += grid
     return added
@@ -205,7 +258,7 @@ def layer_issues(plan, dump):
 
 def plan_route(plan, dump, with_existing=False):
     d, r = build(plan, dump, with_existing)
-    stitch = add_stitching(d, plan, r)
+    stitch = add_stitching(d, plan, r, dump)
     d["vias"] += stitch
     opts = {k: r[k] for k in rc.DEFAULTS}
     issues = rc.check(d, opts)

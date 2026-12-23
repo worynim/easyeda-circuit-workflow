@@ -12,7 +12,7 @@ Write reports in the language the user writes in (a Korean request gets a Korean
 Five core principles:
 1. **Search for parts each time.** A part must first fit electrically (function, ratings with derating, lifecycle, footprint); only among parts that fit, pick JLCPCB in stock → Basic → lower total cost.
 2. **Make the schematic easy to read**: functional blocks, short wires, net flags, uniform label positions.
-3. **Placement decides routing**: place with routing in mind, and if routes tangle, fix the placement first.
+3. **Placement decides routing**: place with routing in mind, and if routes tangle, fix the placement first. DRC 0 is the start of the quality review, not the end (W37).
 4. **Numbers have a basis**: trace width from per-net current, part values from calculation.
 5. **Confirm results by reading them back**: with netlists, DRC, and check scripts, not with API success responses or screenshots.
 
@@ -27,12 +27,12 @@ Read only the file for the stage you are in. Do not load every reference up fron
 | 1 Schematic | `references/workflow-design.md` (1), `references/schematic-rules.md` | `sch_netlist_diff.py`, `sch_erc.py`, `sch_layout_check.py`, `sch_snap.py`, `design_calc.py` |
 | 1 Circuit review (step 9) | `references/design-checklist.md` | `design_calc.py` |
 | 2 Simulation | `references/workflow-design.md` (2) | `easyeda_to_spice.py` |
-| 3 PCB | `references/workflow-pcb.md`, then rules from `references/pcb-rules.md` | `sync_check.py`, `pcb_ratsnest.py`, `trace_width.py`, `pcb_route_check.py`, `pcb_plan_route.py`, `pcb_route_apply.py`, `pcb_silk_place.py`, `pcb_drc_rules.py`, `pcb_drc.py`, `bom_audit.py`, `export_fab.py` |
+| 3 PCB | `references/workflow-pcb.md`, then rules from `references/pcb-rules.md` | `sync_check.py`, `pcb_ratsnest.py`, `trace_width.py`, `pcb_route_check.py`, `pcb_plan_route.py`, `pcb_route_apply.py`, `pcb_silk_place.py`, `pcb_drc_rules.py`, `pcb_drc.py`, `pcb_layout_review.py`, `pcb_return_path.py`, `bom_audit.py`, `export_fab.py` |
 | 3 with 4+ layers, high-speed or differential pairs (USB HS, Ethernet, HDMI, MIPI, fast clocks) | `references/high-speed-rules.md` | `pcb_hs_check.py` |
 | 4 Report, new rules | `references/workflow-report.md`; `references/rule-index.md` (generated) for which rules no script checks | `tools/rule_index.py` (in the repository) |
 | Boards arrived | `references/bring-up.md` | |
 
-Scripts are in this skill's `scripts/`. `scripts/...` is **relative to the folder that holds this SKILL.md**. From another working folder, prefix the skill folder's absolute path (e.g. `python3 <skill folder>/scripts/pcb_drc.py`). Scripts find `eda_exec.py` in their own folder, so they run from anywhere. If the user's project has copies with the same names (`scripts/`, `sim/`), those may be used instead. Check IDs carry a script prefix (RC-, HS-, PL-, SL-) so they never read as rule IDs.
+Scripts are in this skill's `scripts/`. `scripts/...` is **relative to the folder that holds this SKILL.md**. From another working folder, prefix the skill folder's absolute path (e.g. `python3 <skill folder>/scripts/pcb_drc.py`). Scripts find `eda_exec.py` in their own folder, so they run from anywhere. If the user's project has copies with the same names (`scripts/`, `sim/`), those may be used instead. Check IDs carry a script prefix (RC-, LR-, HS-, PL-, SL-) so they never read as rule IDs.
 
 ## Always
 
@@ -43,6 +43,7 @@ These hold at every stage, even before the stage file is read:
 - **Pins have a source**: when choosing or checking a pin, write the datasheet (title, revision or URL) and page or table next to it in the pin table (`design-checklist.md` D1). A pin without a source is not checked.
 - **Numbers have a basis**: trace widths from `trace_width.py`, part values from `design_calc.py`.
 - **Routing apply**: always `pcb_route_apply.py ... --dry-run` first and read it; with hand-edited routing use `--nets` or `--add-only`, not `--replace-all`.
+- **Judge a layout by position and purpose, not by counts** (vias, traces): run `pcb_layout_review.py`, improve, and only then show it. After each routing edit compare every net, supplies included, with the state before (`pcb_return_path.py --base`, W39); a better total can hide a worse net.
 - **DRC**: audit the rules with `pcb_drc_rules.py` before trusting `pcb_drc.py`. What could not be checked is **not evaluated**, never a pass.
 - **Do not order or upload** fabrication files.
 

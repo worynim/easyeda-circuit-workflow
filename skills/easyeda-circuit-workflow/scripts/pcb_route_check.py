@@ -28,6 +28,8 @@ Checks (printed as RC-A … RC-K so they do not read as rule IDs; JSON keys stay
             0 means an island touching nothing, 1 means a piece touching at only one point. Also reports pours with preserve islands on.
             Fill piece paths come in 10-mil units (scaled automatically). Through-hole pads and vias sit in a clearance hole
             joined by thermal spokes, so a point on a ring inside the pad also counts as touching.
+            The pour outline is drawn with a line width, so copper reaches half that width past the piece path, and pieces
+            closer than that width are one piece of copper.
             Run after rebuilding fills (pcb_PrimitivePour.rebuildAllCopperRegions). Skipped if there are no fills
 
 The summary shows traces and vias per net, and non-GND copper length per layer (W16 "opposite-side copper length").
@@ -78,7 +80,8 @@ for (const c of await eda.pcb_PrimitiveComponent.getAll())
 out.pours = [];
 for (const p of (await eda.pcb_PrimitivePour.getAll()) || [])
   out.pours.push({ id: p.getState_PrimitiveId(), net: p.getState_Net() || "", layer: p.getState_Layer(),
-    name: p.getState_PourName ? p.getState_PourName() : "", keepIslands: !!(p.getState_PreserveSilos && p.getState_PreserveSilos()) });
+    name: p.getState_PourName ? p.getState_PourName() : "", lw: p.getState_LineWidth ? p.getState_LineWidth() : 0,
+    keepIslands: !!(p.getState_PreserveSilos && p.getState_PreserveSilos()) });
 out.fills = [];
 for (const q of (await eda.pcb_PrimitivePoured.getAll()) || [])
   for (const f of (q.getState_PourFills() || []))
@@ -207,10 +210,26 @@ def fill_scale(d):
     return 10 if max(xs) * 3 < max(abs(v) for v in board) else 1
 
 
-def touches(fill_rings, x, y, r):
-    """Pad/via at (x, y) touches the fill: its center, or a point on a ring of radius r (thermal spokes reach the pad edge)."""
+def near_edge(pt, rs, reach):
+    """pt is within reach of any outline of the piece (outer boundary or hole)."""
+    return reach > 0 and any(point_seg_dist(pt, r[i - 1], r[i]) <= reach for r in rs for i in range(len(r)))
+
+
+def touches(fill_rings, x, y, r, reach=0.0):
+    """Pad/via at (x, y) touches the fill: its center, or a point on a ring of radius r (thermal spokes reach the pad edge).
+    reach: half the pour's outline width, which is copper outside the path."""
     return in_fill((x, y), fill_rings) or any(
-        in_fill((x + r * math.cos(k * math.pi / 8), y + r * math.sin(k * math.pi / 8)), fill_rings) for k in range(16))
+        in_fill((x + r * math.cos(k * math.pi / 8), y + r * math.sin(k * math.pi / 8)), fill_rings) for k in range(16)
+    ) or near_edge((x, y), fill_rings, r + reach if reach else 0)
+
+
+def pieces_joined(a, b, gap):
+    """True if the outlines of two fill pieces come within gap (the pour's outline width) of each other."""
+    ba, bb = ([min(q[0] for q in r[0]), min(q[1] for q in r[0]), max(q[0] for q in r[0]), max(q[1] for q in r[0])] for r in (a, b))
+    if gap <= 0 or ba[0] - gap > bb[2] or bb[0] - gap > ba[2] or ba[1] - gap > bb[3] or bb[1] - gap > ba[3]:
+        return False
+    near = [q for r in b for q in r if ba[0] - gap <= q[0] <= ba[2] + gap and ba[1] - gap <= q[1] <= ba[3] + gap]
+    return any(near_edge(q, b, gap) for r in a for q in r) or any(near_edge(q, a, gap) for q in near)
 
 
 def check_pours(d):
@@ -222,23 +241,38 @@ def check_pours(d):
             out.append(f"{p['net']} L{p['layer']} pour {p.get('name') or p['id']}: preserve islands is on")
     k = fill_scale(d)
     pads = [(q, Pad.from_dump(q)) for q in d["pads"]]
+    pieces = []
     for f in d.get("fills") or []:
         p = pours.get(f.get("pour"), {})
         net, layer = p.get("net", f.get("net", "")), f.get("layer", p.get("layer"))
         rs = [[(x * k, y * k) for x, y in r] for r in rings(f.get("path") or [])]
         if not rs or len(rs[0]) < 3:
             continue
-        n = sum(1 for v in d["vias"] if v["net"] == net and touches(rs, v["x"], v["y"], 0.45 * (v.get("d") or 24)))
+        lw = p.get("lw") or 0
+        n = sum(1 for v in d["vias"] if v["net"] == net and touches(rs, v["x"], v["y"], 0.45 * (v.get("d") or 24), lw / 2))
         for q, pad in pads:
             if q.get("net") == net and q.get("layer", 1) in (layer, 12):
                 r = 0.45 * (max(pad.w, pad.h) if q.get("layer") == 12 else min(pad.w, pad.h))
-                n += touches(rs, q["x"], q["y"], r)
+                n += touches(rs, q["x"], q["y"], r, lw / 2)
         n += sum(1 for l in d["lines"] if l["net"] == net and l["layer"] == layer
-                 for e in ("a", "b") if in_fill(l[e], rs))
-        if n < 2:
-            xs, ys = [q[0] for q in rs[0]], [q[1] for q in rs[0]]
-            what = "island touching nothing" if n == 0 else "touches at only one point"
-            out.append(f"{net} L{layer} piece ({min(xs):.0f},{min(ys):.0f})-({max(xs):.0f},{max(ys):.0f}): {what}")
+                 for e in ("a", "b") if in_fill(l[e], rs) or near_edge(l[e], rs, lw / 2))
+        pieces.append({"net": net, "layer": layer, "rs": rs, "n": n, "lw": lw})
+    group = list(range(len(pieces)))   # pieces joined by the outline width are one piece of copper: add their contacts up
+    weak = [i for i, p in enumerate(pieces) if p["n"] < 2 and p["lw"]]
+    for i in weak:
+        for j, q in enumerate(pieces):
+            p = pieces[i]
+            if group[i] != group[j] and (p["net"], p["layer"]) == (q["net"], q["layer"]) and pieces_joined(p["rs"], q["rs"], p["lw"]):
+                old, new = group[i], group[j]
+                group = [new if g == old else g for g in group]
+    total = {}
+    for g, p in zip(group, pieces):
+        total[g] = total.get(g, 0) + p["n"]
+    for g, p in zip(group, pieces):
+        if total[g] < 2:
+            xs, ys = [q[0] for q in p["rs"][0]], [q[1] for q in p["rs"][0]]
+            what = "island touching nothing" if total[g] == 0 else "touches at only one point"
+            out.append(f"{p['net']} L{p['layer']} piece ({min(xs):.0f},{min(ys):.0f})-({max(xs):.0f},{max(ys):.0f}): {what}")
     return out
 
 
