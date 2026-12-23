@@ -4,6 +4,17 @@ Versions follow `MAJOR.MINOR.PATCH`: MINOR for new rules, checks or scripts; PAT
 script's options or output change in a way that breaks existing use. Each release gets a git tag `vX.Y.Z`.
 `tools/package_skill.py` reads the top version here into the package.
 
+## 1.4.0 — unreleased
+
+Parts that can still be bought: lifecycle and supply are checked while choosing a part, not after the board is drawn.
+
+- `part-selection.md`: new section "Lifecycle and supply". Manufacturer page and PCN/EOL search before a part is proposed,
+  a dated record per part in `review/lifecycle.json`, ending parts only when the user accepts them. `SKILL.md` "Always",
+  `workflow-design.md` 0.5 and D16 point to it.
+- `bom_audit.py`: `--lifecycle <file>` reports parts without a record, ending, unknown or old ones; `--boards N` reports stock
+  too low for the order. Without `--lifecycle` it prints NOT EVALUATED.
+- `jlc_part_lookup.py` reminds that stock is not lifecycle.
+
 ## 1.3.0 — unreleased
 
 Layout quality release: a board is no longer "done" at DRC 0. The rules now judge placement and vias by position and purpose.

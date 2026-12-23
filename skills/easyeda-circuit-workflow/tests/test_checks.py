@@ -201,6 +201,35 @@ class Bom(unittest.TestCase):
         self.assertTrue(any("stock 0" in p for p in problems))
 
 
+class Lifecycle(unittest.TestCase):
+    def lines(self):
+        return [{"lcsc": "C1", "designators": ["U1"], "mfr_part": "SENSOR-1", "qty": 4, "stock": 30},
+                {"lcsc": "C2", "designators": ["R1", "R2"], "mfr_part": "RES", "qty": 2, "stock": 30}]
+
+    def run_with(self, **rec):
+        day = bom_audit.datetime.date(2026, 6, 1)
+        base = {"status": "active", "source": "https://example.com", "checked": "2026-05-01"}
+        return bom_audit.lifecycle_problems(self.lines(), {"SENSOR-1": dict(base, **rec)}, day)
+
+    def test_records(self):
+        self.assertEqual(self.run_with(), [])
+        self.assertIn("eol", self.run_with(status="EOL")[0])
+        self.assertEqual(self.run_with(status="eol", accepted="one-off board, 30 bought"), [])
+        self.assertIn("not a pass", self.run_with(status="unknown")[0])
+        self.assertIn("days old", self.run_with(checked="2025-01-01")[0])
+        self.assertIn("no date", self.run_with(checked=None)[0])
+        self.assertIn("no source", self.run_with(source="")[0])
+
+    def test_missing_record_and_plain_parts(self):
+        p = bom_audit.lifecycle_problems(self.lines(), {})
+        self.assertEqual(len(p), 1)            # U1 only: resistors need no record
+        self.assertIn("not checked", p[0])
+
+    def test_supply_for_the_order(self):
+        self.assertEqual(bom_audit.supply_problems(self.lines(), 2), [])
+        self.assertEqual(len(bom_audit.supply_problems(self.lines(), 5)), 1)   # 20 needed, 30 in stock
+
+
 class Sheets(unittest.TestCase):
     def test_title_block_a4(self):
         self.assertEqual(layout.title_block({"minX": 0, "minY": 0, "maxX": 1170, "maxY": 827}), (458, 15, 1160, 191))

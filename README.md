@@ -65,7 +65,7 @@ skills/easyeda-circuit-workflow/
     pcb_plan_route.py           계획 배선 JSON 검사 + GND 스티칭 비아 → route_out.json
     pcb_route_apply.py          route_out.json 을 EasyEDA에 그림 (미리보기, 백업·복원, 신규 비아만 새로고침)
     pcb_silk_place.py           실크 글자 자리 찾기와 적용 (Pillow 필요)
-    bom_audit.py                BOM 일괄 점검 (LCSC 번호, 재고, Basic/Extended, 로딩비, 한 면 조립)
+    bom_audit.py                BOM 일괄 점검 (LCSC 번호, 재고, Basic/Extended, 로딩비, 한 면 조립, --lifecycle 단종 확인 기록, --boards 주문 수량 대비 재고)
   tests/
     test_*.py                   EasyEDA 없이 도는 단위 테스트 (python3 -m unittest discover -s tests)
 tools/

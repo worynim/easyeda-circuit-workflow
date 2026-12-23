@@ -91,7 +91,7 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    ```
 8. Audit the BOM: missing LCSC numbers, stock, Basic/Extended and expected loading fees, whether single-side assembly is possible.
    ```bash
-   python3 scripts/bom_audit.py --pcb
+   python3 scripts/bom_audit.py --pcb --lifecycle review/lifecycle.json --boards <N>
    ```
 9. Check part heights, connector orientation, and which side cables plug in from in the EasyEDA 3D view, and keep a screenshot. Then export the fabrication files. **Do not order or upload.**
    ```bash

@@ -23,7 +23,7 @@ Read only the file for the stage you are in. Do not load every reference up fron
 | Stage | Read | Main scripts |
 |---|---|---|
 | Any API call | `references/api-pitfalls.md` (only the section for the editor you use: Connection, Schematic, PCB, routing scripts) | `eda_exec.py` |
-| 0.3–0.5 Requirements, parts | `references/workflow-design.md` (0.3, 0.5), `references/part-selection.md` | `jlc_part_lookup.py`, `design_calc.py derate` |
+| 0.3–0.5 Requirements, parts | `references/workflow-design.md` (0.3, 0.5), `references/part-selection.md` | `jlc_part_lookup.py`, `design_calc.py derate`, `bom_audit.py --lifecycle` |
 | 1 Schematic | `references/workflow-design.md` (1), `references/schematic-rules.md` | `sch_netlist_diff.py`, `sch_erc.py`, `sch_layout_check.py`, `sch_snap.py`, `design_calc.py` |
 | 1 Circuit review (step 9) | `references/design-checklist.md` | `design_calc.py` |
 | 2 Simulation | `references/workflow-design.md` (2) | `easyeda_to_spice.py` |
@@ -41,6 +41,7 @@ These hold at every stage, even before the stage file is read:
 - **Confirm by reading back** (netlist, DRC, check scripts), not by API success responses or screenshots.
 - **Netlist diff on every schematic edit**: `sch_netlist_diff.py snap` before, `sch_netlist_diff.py diff --expect <pins or parts>` after. Any UNEXPECTED change is fixed before going on.
 - **Pins have a source**: when choosing or checking a pin, write the datasheet (title, revision or URL) and page or table next to it in the pin table (`design-checklist.md` D1). A pin without a source is not checked.
+- **No part without a lifecycle check**: before recommending a part, even in a plan, check at the manufacturer whether it is ending (PCN, EOL, NRND) and whether it is easy to buy; say it in the same message (`part-selection.md` "Lifecycle and supply").
 - **Numbers have a basis**: trace widths from `trace_width.py`, part values from `design_calc.py`.
 - **Routing apply**: always `pcb_route_apply.py ... --dry-run` first and read it; with hand-edited routing use `--nets` or `--add-only`, not `--replace-all`.
 - **Judge a layout by position and purpose, not by counts** (vias, traces): run `pcb_layout_review.py`, improve, and only then show it. After each routing edit compare every net, supplies included, with the state before (`pcb_return_path.py --base`, W39); a better total can hide a worse net.

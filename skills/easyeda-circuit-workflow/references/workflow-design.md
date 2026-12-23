@@ -23,7 +23,7 @@ The block diagram shows power flow and signal flow together. This table is the i
 Search for parts each time (`python3 scripts/jlc_part_lookup.py "10k 0402"`). Its list is sorted by stock, tier and price, **not by fit**: first drop the candidates that fail steps 1–4, then rank the rest by 5–7.
 1. **Function and pins**: does what the circuit needs, pinout and package match (or the footprint can follow).
 2. **Ratings with derating**: voltage, current, power and temperature within the derating limits (`design_calc.py derate`).
-3. **Lifecycle**: no NRND/obsolete; note single-source main ICs.
+3. **Lifecycle and supply, before proposing the part**: look at the manufacturer page and search for a PCN/EOL notice; no NRND, last-time-buy or obsolete parts; enough stock, and a second source or "none". Record it in `review/lifecycle.json` (`part-selection.md` "Lifecycle and supply").
 4. **Footprint and assembly**: the footprint exists and is correct, JLC can place it (or it is hand-soldered on purpose).
 5. **In stock** at JLCPCB.
 6. **Basic → Preferred Extended → Extended.** Extended adds a loading fee per part type.
