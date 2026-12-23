@@ -105,11 +105,11 @@ def return_rows(A, B):
     """W39: extra return length net by net. The total can improve while single signals get worse."""
     old, new = rpath.detours(A), rpath.detours(B)
     if old is None or new is None:
-        return ["Return path per signal: not evaluated (needs a 2-layer board with GND fills in both dumps)", ""]
+        return ["Return path per net: not evaluated (needs a 2-layer board with GND fills in both dumps)", ""]
     c = rpath.compare(old, new)
     rows = [f"| {n} | {x} | {y} | {k} |" for k in ("worse", "better") for n, x, y in c[k]]
-    return ["## Return path per signal (extra mm around GND cuts, W39)", "",
-            f"Total {c['total'][0]} → {c['total'][1]} mm. A worse net needs another candidate or a written reason.", "",
+    return ["## Return path per net (extra mm around GND cuts, W39)", "",
+            f"Signals {c['signals'][0]} → {c['signals'][1]} mm, supplies {c['supplies'][0]} → {c['supplies'][1]} mm. A worse net needs another candidate or a written reason.", "",
             "| net | baseline | new | |", "|---|---|---|---|", *(rows or ["| (no difference) | | | |"]), ""]
 
 

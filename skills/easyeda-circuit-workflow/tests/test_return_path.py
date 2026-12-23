@@ -55,7 +55,7 @@ class Detours(unittest.TestCase):
     def test_bent_trace_and_supply(self):
         bent = [line("CK", (20, 5), (20, 20)), line("CK", (20, 20), (20, 35))]   # corner inside the cut
         self.assertGreater(rp.detours(board(CUT, lines=bent))["CK"]["mm"], 15)
-        self.assertEqual(rp.detours(board(CUT, lines=[line("3V3", (20, 5), (20, 35))])), {})
+        self.assertGreater(rp.detours(board(CUT, lines=[line("VLED", (20, 5), (20, 35))]))["VLED"]["mm"], 15)   # supplies count too
 
     def test_not_evaluated(self):
         self.assertIsNone(rp.detours(board(copperLayers=[{"id": 1}, {"id": 2}, {"id": 15}])))
@@ -67,13 +67,19 @@ class Compare(unittest.TestCase):
         old = rp.detours(board(CUT, lines=[CK, DA]))
         new = rp.detours(board((25, 19.6, 35, 20.4), lines=[CK, DA]))   # the cut moved from CK to DA
         c = rp.compare(old, new)
-        self.assertLess(c["total"][1], c["total"][0])
+        self.assertLess(c["signals"][1], c["signals"][0])
         self.assertEqual([r[0] for r in c["worse"]], ["DA"])
         self.assertEqual([r[0] for r in c["better"]], ["CK"])
 
+    def test_supply_made_worse_is_listed(self):
+        sup = line("VLED", (30, 5), (30, 35))
+        c = rp.compare(rp.detours(board(CUT, lines=[CK, sup])), rp.detours(board((25, 19.6, 35, 20.4), lines=[CK, sup])))
+        self.assertEqual([r[0] for r in c["worse"]], ["VLED"])
+        self.assertGreater(c["supplies"][1], c["supplies"][0])
+
     def test_in_route_compare(self):
         a, b = board(CUT, lines=[CK, DA]), board((25, 19.6, 35, 20.4), lines=[CK, DA])
-        self.assertIn("| DA |", compare.report(a, b, "a", "b").split("Return path per signal")[1].split("## ")[0])
+        self.assertIn("| DA |", compare.report(a, b, "a", "b").split("Return path per net")[1].split("## ")[0])
 
 
 if __name__ == "__main__":

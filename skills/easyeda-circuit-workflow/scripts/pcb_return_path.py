@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""How far does each signal's return current have to walk around cuts in the GND, and which signals did an edit make worse? (W39)
+"""How far does each net's return current have to walk around cuts in the GND, and which nets did an edit make worse? (W39)
 
-Every trace drawn, moved or deleted changes the shape of the GND. A total can improve while single signals get worse, so
-compare net by net after each edit.
+Every trace drawn, moved or deleted changes the shape of the GND. A total can improve while single nets get worse, so
+compare net by net after each edit, supplies included: LEDs, motors, amplifiers and radios draw pulsed current.
 
 Usage:
-  python3 scripts/pcb_return_path.py                               # current PCB: extra return length per signal
+  python3 scripts/pcb_return_path.py                               # current PCB: extra return length per net
   python3 scripts/pcb_return_path.py --from dump.json              # saved dump (pcb_route_check.py --save, fills rebuilt)
   python3 scripts/pcb_return_path.py --from after.json --base before.json   # net by net: worse, better, new
   python3 scripts/pcb_return_path.py --from b.json --base a.json --strict   # exit code 1 when a net got worse
 
-Method: walk along each signal trace and look at the GND of the other outer side, where its return current runs. Where that
+Method: walk along each trace and look at the GND of the other outer side, where its return current runs. Where that
 GND stops and starts again, find the shortest way through the GND of both sides (GND vias and GND through-hole pads join
 them, each change of side counts as 1 mm extra) and subtract the straight distance: the rest is the detour (W38).
 
 - 2-layer boards with GND pours. On boards with inner layers use pcb_hs_check.py instead.
 - It is a geometric estimate on a 0.25 mm grid for comparing versions of one board, not a field simulation. Differences under
   0.5 mm are noise.
-- Supply nets are left out; the GND of a trace's end pads is not counted as a cut.
+- Signals and supplies are totalled separately. The GND missing at a trace's end pads is not counted as a cut.
 """
 import argparse
 import heapq
@@ -147,7 +147,7 @@ def chains(lines):
 
 
 def detours(d):
-    """{net: {"mm": extra return length, "spots": [(mm, (x, y))]}} for the signal nets. None if the board can't be judged."""
+    """{net: {"mm": extra return length, "spots": [(mm, (x, y))]}} for every net but GND. None if the board can't be judged."""
     if not quality.two_sided(d):
         return None
     g = Ground(d)
@@ -156,7 +156,7 @@ def detours(d):
     out = {}
     by = {}
     for l in d["lines"]:
-        if l["net"] and l["layer"] in (1, 2) and not is_power(l["net"]):
+        if l["net"] and l["layer"] in (1, 2) and not is_ground(l["net"]):
             by.setdefault((l["net"], l["layer"]), []).append(l)
     for (net, layer), ls in sorted(by.items()):
         other, spots = 3 - layer, out.setdefault(net, {"mm": 0.0, "spots": []})["spots"]
@@ -184,11 +184,15 @@ def detours(d):
 
 
 def compare(old, new):
-    """{"worse": [(net, before, after)], "better": [...], "total": (before, after)}; nets on one side only count from or to 0."""
+    """{"worse": [(net, before, after)], "better": [...], "signals": (before, after), "supplies": (before, after)}.
+    Nets on one side only count from or to 0."""
     rows = [(n, old.get(n, {"mm": 0.0})["mm"], new.get(n, {"mm": 0.0})["mm"]) for n in sorted(set(old) | set(new))]
     worse = sorted((r for r in rows if r[2] - r[1] > NOISE), key=lambda r: r[1] - r[2])
     better = sorted((r for r in rows if r[1] - r[2] > NOISE), key=lambda r: r[2] - r[1])
-    return {"worse": worse, "better": better, "total": (round(sum(r[1] for r in rows), 1), round(sum(r[2] for r in rows), 1))}
+    out = {"worse": worse, "better": better}
+    for key, power in (("signals", False), ("supplies", True)):
+        out[key] = tuple(round(sum(r[k] for r in rows if is_power(r[0]) == power), 1) for k in (1, 2))
+    return out
 
 
 def spot_text(v):
@@ -224,14 +228,15 @@ def main():
     if a.json:
         print(json.dumps({"nets": new, "compare": cmp}, ensure_ascii=False, indent=2))
     elif cmp:
-        print(f"Extra return length, all signals: {cmp['total'][0]} → {cmp['total'][1]} mm")
+        print("Extra return length: " + ", ".join(f"{k} {cmp[k][0]} → {cmp[k][1]} mm" for k in ("signals", "supplies")))
         for k, title in (("worse", "WORSE: reconsider the edit, or write down why it is still the best choice"), ("better", "Better")):
             print(f"{title} ({len(cmp[k])})")
             cut |= outcap.print_items([f"{n}: {x} → {y} mm" + (f"  ({spot_text(new[n])})" if new.get(n, {}).get("spots") else "")
                                        for n, x, y in cmp[k]], lim)
     else:
         rows = sorted(((v["mm"], n) for n, v in new.items() if v["spots"]), reverse=True)
-        print(f"Extra return length, all signals: {round(sum(m for m, _ in rows), 1)} mm in {len(rows)} of {len(new)} nets")
+        sums = [round(sum(m for m, n in rows if is_power(n) == p), 1) for p in (False, True)]
+        print(f"Extra return length: signals {sums[0]} mm, supplies {sums[1]} mm, in {len(rows)} of {len(new)} nets")
         cut |= outcap.print_items([f"{n}: {m} mm  ({spot_text(new[n])})" for m, n in rows], lim)
     if cut:
         outcap.note_saved(outcap.save_full({"nets": new, "compare": cmp}, "pcb_return_path"))

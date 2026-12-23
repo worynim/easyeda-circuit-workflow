@@ -53,12 +53,12 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    - Keep one GND and do not split it. Separate analog and digital by placement (W5).
    - GND vias by job (W35): beside GND pads, beside layer changes, and where the planes need tying. No target for the count.
    - **Follow the return current (W38)**: an unbroken GND comes first. For each trace on the GND side, first try to remove or shorten the cut (move a part, swap pins, other side), and only then bridge what is left with vias: for supplies, draw the straight way back to the source and put facing vias where a long cut blocks it; for signals, put GND vias at the corners of every crossing with a trace on the other side (four, at least the two across the cut on one side of the signal).
-   - **Each trace has a reason (W39)**: compare candidates before drawing. After every edit, also a small one, rebuild the fills and compare all signals with the state before:
+   - **Each trace has a reason (W39)**: compare candidates before drawing. After every edit, also a small one, rebuild the fills and compare all nets, supplies included, with the state before:
      ```bash
      python3 scripts/pcb_route_check.py --save after.json
-     python3 scripts/pcb_return_path.py --from after.json --base before.json   # which signals got a longer return path?
+     python3 scripts/pcb_return_path.py --from after.json --base before.json   # which nets got a longer return path?
      ```
-     A worse signal means another candidate, or a written reason. Keep the best version, not the latest one.
+     A worse net means another candidate, or a written reason. Keep the best version, not the latest one.
    - No trace between the pads of a small part or under a small power IC; fill with GND (W36).
    - After rebuilding fills, remove floating copper islands and pieces that touch at only one point (W28).
    - Keep switching regulators' high-current loop as small as possible (W25); route USB D+/D− paired and side by side (W26).
