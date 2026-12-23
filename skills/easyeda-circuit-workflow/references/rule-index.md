@@ -27,7 +27,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | D13 | design-checklist.md | Footprints checked against the datasheet's recommended land pattern (library ones… | manual |  |  |  |
 | D14 | design-checklist.md | Thermal calculation: for every linear regulator, current-limit resistor, and motor/LED… | partial |  | design_calc.py | test_offline.py |
 | D15 | design-checklist.md | There is one GND. If the schematic has several GND symbol types (AGND, DGND, PGND),… | manual |  |  |  |
-| D16 | design-checklist.md | Ratings with margin and parts that will stay available: every capacitor voltage,… | partial |  | design_calc.py | test_offline.py |
+| D16 | design-checklist.md | Ratings with margin and parts that will stay available: every capacitor voltage,… | partial |  | bom_audit.py, design_calc.py | test_checks.py, test_offline.py |
 | DP1 | high-speed-rules.md | Naming and registration: name schematic nets as pairs <name>_P / <name>_N (for USB,… | manual |  |  |  |
 | DP2 | high-speed-rules.md | Route as a pair from start to end: same layer, constant spacing (calculator value),… | auto | HS-C |  | test_hs.py |
 | DP3 | high-speed-rules.md | Intra-pair mismatch within the interface limit (table above). Add matching as small… | auto | HS-A |  | test_hs.py |

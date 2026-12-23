@@ -6,17 +6,22 @@ Usage:
   python3 scripts/bom_audit.py --pcb              # also read PCB part sides, up to whether single-side (Economic) assembly works
   python3 scripts/bom_audit.py --netlist x.json   # from a saved netlist (easyeda_to_spice.py --save-netlist)
   python3 scripts/bom_audit.py --offline          # no internet lookup, only schematic properties (JLCPCB Part Class)
+  python3 scripts/bom_audit.py --lifecycle review/lifecycle.json --boards 5   # also lifecycle records and stock for the order
   python3 scripts/bom_audit.py --json
 
 Checks:
   - No LCSC number (Supplier Part): often the property disappeared after placing or editing via the API (api-pitfalls.md)
   - User/community part numbers like C99…: not LCSC stock. If it is a hand-soldered module, write "module, bought separately"
-  - 0 stock / lookup failed
+  - 0 stock / lookup failed; with --boards N, stock under twice what the order needs (low supply)
+  - (--lifecycle) every part except plain R, C, L, FB, H, JP, TP needs a record {status, source, checked, second_source} under its C number or
+    manufacturer part number: missing, unknown, NRND/EOL/obsolete without "accepted", no source, or checked over 180 days ago
+    (part-selection.md "Lifecycle and supply", D16)
   - Tier: Basic / Preferred / Extended. Expected cost = number of Extended types × loading fee (default $3, --fee)
   - (--pcb) If SMD parts are on both sides, Economic assembly (one side only) is not possible
 Exit code: 1 if there are problems to check. Amounts and tiers change, so recheck on the order page.
 """
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -26,6 +31,10 @@ import urllib.request
 
 API = "https://jlcsearch.tscircuit.com/api/search"
 CUSTOM = re.compile(r"^C99\d{6,}$")  # EasyEDA user/community part number (not an item LCSC sells)
+
+PLAIN = re.compile(r"^(R|C|L|FB|TP|H|JP)\d")   # no lifecycle record needed
+ENDING = ("nrnd", "eol", "ltb", "obsolete", "discontinued")
+MAX_AGE_DAYS = 180
 
 PCB_JS = """
 const out = {};
@@ -84,6 +93,41 @@ def lookup(lcsc, timeout=15):
     return {"stock": 0, "price": None, "tier": "", "not_found": True}
 
 
+def lifecycle_problems(lines, records, today=None):
+    """Compare BOM lines with the lifecycle records; sets ln["lifecycle"] and returns the problems."""
+    today, out = today or datetime.date.today(), []
+    for ln in lines:
+        if all(PLAIN.match(d) for d in ln["designators"]):
+            continue
+        rec = records.get(ln["lcsc"]) or records.get(ln["mfr_part"])
+        tag = f"{ln['lcsc'] or ln['mfr_part'] or '-'} {','.join(ln['designators'])}"
+        if not rec:
+            ln["lifecycle"] = "not checked"
+            out.append(f"{tag}: lifecycle not checked (manufacturer page, PCN/EOL notice)")
+            continue
+        status = ln["lifecycle"] = str(rec.get("status") or "unknown").lower()
+        if status in ENDING:
+            if not rec.get("accepted"):
+                out.append(f"{tag}: {status}. Choose an active part, or record why the user accepted it")
+        elif status != "active":
+            out.append(f"{tag}: lifecycle {status}, not a pass")
+        if not rec.get("source"):
+            out.append(f"{tag}: lifecycle record has no source")
+        try:
+            age = (today - datetime.date.fromisoformat(str(rec.get("checked")))).days
+        except ValueError:
+            age = None
+        if age is None or age > MAX_AGE_DAYS:
+            out.append(f"{tag}: lifecycle check {'has no date' if age is None else f'is {age} days old'}, check again")
+    return out
+
+
+def supply_problems(lines, boards):
+    """Stock under twice what the order needs."""
+    return [f"{ln['lcsc']} {','.join(ln['designators'])}: stock {ln['stock']}, order needs {ln['qty'] * boards} (low supply)"
+            for ln in lines if ln.get("stock") and ln["stock"] < 2 * ln["qty"] * boards]
+
+
 def audit(lines, live=None, sides=None, fee=3.0):
     """live: {C number: lookup result}, sides: {Designator: {layer, smd}}. Returns: (rows, summary, problems)."""
     problems = []
@@ -132,6 +176,8 @@ def main():
     ap.add_argument("--pcb", nargs="?", const="", default=None,
                     help="read part sides from the PCB (bridge). A PCB number or name can be given as the value")
     ap.add_argument("--offline", action="store_true", help="do not query jlcsearch")
+    ap.add_argument("--lifecycle", help="lifecycle records JSON (part-selection.md); parts without a record are problems")
+    ap.add_argument("--boards", type=int, default=0, help="number of boards to build: report stock too low for the order")
     ap.add_argument("--fee", type=float, default=3.0, help="loading fee in USD per Extended part type (default 3)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
@@ -157,6 +203,15 @@ def main():
         if live and all(v is None for v in live.values()):
             print("Could not reach jlcsearch; using only the tier from schematic properties. Check stock directly on JLCPCB.", file=sys.stderr)
     lines, summ, problems = audit(lines, live, sides, a.fee)
+    if a.boards:
+        problems += supply_problems(lines, a.boards)
+    if a.lifecycle:
+        try:
+            with open(a.lifecycle, encoding="utf-8") as f:
+                records = json.load(f)
+        except FileNotFoundError:
+            records = {}
+        problems += lifecycle_problems(lines, records)
     if a.json:
         print(json.dumps({"lines": lines, "summary": summ, "problems": problems}, ensure_ascii=False, indent=2))
     else:
@@ -170,6 +225,8 @@ def main():
               f"Extended {summ['extended']} → expected loading fee ${summ['loading_fee_usd']}")
         if "single_side" in summ:
             print("Single-side assembly (Economic):", "possible" if summ["single_side"] else "not possible (SMDs on both sides)")
+        if not a.lifecycle:
+            print("Lifecycle: NOT EVALUATED (use --lifecycle review/lifecycle.json)")
         for p in problems:
             print("  -", p)
     raise SystemExit(1 if problems else 0)

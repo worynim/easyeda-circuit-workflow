@@ -104,7 +104,8 @@ def main():
         price = f"{r['price']:.4f}" if isinstance(r["price"], (int, float)) else "-"
         print(f"{i:>2}  {r['lcsc']:<10} {r['tier']:<9} {r['stock'] or 0:>9} {price:>8}  "
               f"{(r['package'] or '-'):<10} {(r['mfr'] or '-')[:22]:<22} {r['description']}")
-    print("\nSorted: in stock → Basic → Preferred → price. Check from the description that specs (voltage, tolerance, power) match.")
+    print("\nSorted: in stock → Basic → Preferred → price. Check from the description that specs (voltage, tolerance, power) match.\n"
+          "Stock is not lifecycle: before proposing an IC, sensor, module or connector, check the manufacturer page and PCN/EOL notices.")
 
 
 if __name__ == "__main__":

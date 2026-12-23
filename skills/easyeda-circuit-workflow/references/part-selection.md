@@ -9,7 +9,7 @@ Electrical fit comes first; stock, tier and price only rank parts that already f
 **Fit gate (a part that fails any of these is dropped):**
 1. **Function, pins and package**: it does what the circuit needs, and its pinout and package match the footprint (or the footprint can follow).
 2. **Ratings with derating** (section below): voltage, current, power and temperature at the operating point stay within the derating limits.
-3. **Lifecycle status**: check every IC and special part on the JLCPCB/LCSC or manufacturer page. Do not use parts marked NRND (not recommended for new designs), "last time buy" or obsolete in a new design. For main ICs, prefer a part whose footprint and pinout other vendors also make (common regulators, MOSFETs, op-amps in standard pinouts), and say in the report which parts have a single source.
+3. **Lifecycle and supply, checked before the part goes into the schematic** (section "Lifecycle and supply" below). Do not use parts marked NRND (not recommended for new designs), end of life, "last time buy" or obsolete in a new design. For main ICs, prefer a part whose footprint and pinout other vendors also make (common regulators, MOSFETs, op-amps in standard pinouts), and say in the report which parts have a single source.
 4. **Footprint and assembly**: a correct footprint exists (check pad size and pin 1 against the datasheet), and JLCPCB can place it, unless it is hand-soldered on purpose.
 
 **Ranking (among parts that passed the gate):**
@@ -24,6 +24,22 @@ Electrical fit comes first; stock, tier and price only rank parts that already f
 
 Basis: in JLCPCB assembly, Basic parts are preloaded on the machines and cost nothing extra. Extended parts need an operator to load a feeder, so a **$3 loading fee per part type** applies. Preferred Extended has the loading fee waived in Economic assembly. Amounts change, so recheck on the order page.
 
+## Lifecycle and supply
+
+Stock at JLCPCB says nothing about lifecycle: a part can show thousands in stock after its last order date has passed. A part recommended without this check can force a redesign, so do it **while choosing, before proposing the part or drawing the schematic**, and again for any part suggested in a plan or a comparison.
+
+For every IC, module, sensor, transistor, connector and other special part (plain R, C, L, ferrite beads, pin headers, jumpers and test points are exempt):
+1. **Status at the source**: open the manufacturer's product page, and search for `<part number> PCN`, `EOL`, `last time buy`, `discontinued`. A distributor's product page (its "product status" field) is a second source. A datasheet without a notice is not proof that the part is active.
+2. **Supply**: stock for this order plus spares, at more than one distributor when possible. Name what else fits the footprint: a pin-compatible second source, or "none".
+3. **Write it down** in `review/lifecycle.json`, one entry per LCSC number or manufacturer part number:
+   ```json
+   {"C12345": {"status": "active", "source": "https://…product page or PCN", "checked": "2026-01-31", "second_source": "none"}}
+   ```
+   `status`: `active`, `nrnd`, `eol`, `obsolete` or `unknown`. Unknown is not a pass: tell the user that it could not be confirmed.
+4. **If the best part is ending**: say so in the same message that recommends it, with the last order and last shipment dates, and show the best active alternative next to it. Using it anyway is the user's decision (for example a one-off board with enough stock); then record `"accepted": "<reason>"` and tell the user how many to buy now, spares included.
+
+`bom_audit.py --lifecycle review/lifecycle.json --boards <N>` reports missing, ending and old entries (over 180 days) and stock too low for the order. Run it before the schematic review and again before ordering.
+
 ## Search procedure
 
 ```bash
@@ -35,7 +51,7 @@ python3 scripts/jlc_part_lookup.py --category resistors --package 0402 --resista
 2. Find the part in the EasyEDA library by the chosen C number: `eda.lib_Device.getByLcscIds(["C25744"])`.
 3. After placing, read back that the C number is still in the properties (`Supplier Part`, etc.).
 4. If jlcsearch is unreachable, check stock, category, and price directly on the JLCPCB part page. **jlcsearch can also be wrong without failing**: it may return stock as null, or miss a part (or a whole variant family) entirely. Confirm every part that decides the design (main ICs, anything where stock or Basic status changes the choice) on the JLCPCB part page before reporting it.
-5. When the schematic is done, audit everything at once with `python3 scripts/bom_audit.py --pcb`: missing C numbers, user part numbers (C99…, modules), 0 stock, Basic/Preferred/Extended counts and expected loading fees, whether SMDs are on both sides.
+5. When the schematic is done, audit everything at once with `python3 scripts/bom_audit.py --pcb --lifecycle review/lifecycle.json --boards <N>`: lifecycle and supply, missing C numbers, user part numbers (C99…, modules), 0 stock, Basic/Preferred/Extended counts and expected loading fees, whether SMDs are on both sides.
 
 ## Default choice conventions
 
