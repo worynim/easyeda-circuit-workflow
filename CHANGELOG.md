@@ -23,7 +23,7 @@ Layout quality release: a board is no longer "done" at DRC 0. The rules now judg
 - `pcb_route_check.py` RC-K: takes the pour outline's line width into account, so pieces that touch through it are no longer
   reported as floating. Needs a new dump (`--save`).
 - Rules: new P23 (power path laid out first), P24 (small parts beside a pin row stand parallel), W35 (vias by job), W36 (no
-  trace between the pads of a small part or under a small power IC), W37 (self-review before showing), W38 (an unbroken GND first, then GND vias where the return current flows), W39 (every trace has a reason; check all nets after each edit). P18, W7, W16, W18 changed: no
+  trace between the pads of a small part or under a small power IC), W37 (self-review before showing), W38 (an unbroken GND first, then GND vias where the return current flows), W39 (every trace has a reason; check all nets after each edit; stop when what remains has a sound reason). P18, W7, W16, W18 changed: no
   "fewer vias" goal, no fixed 4 mm stitching.
 - Tests: `tests/test_layout_review.py`, `tests/test_return_path.py`.
 - Not yet run on a real board through EasyEDA: `pcb_layout_review.py`, `pcb_return_path.py`, the pour line width in the dump.
