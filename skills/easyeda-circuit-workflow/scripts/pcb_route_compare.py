@@ -133,7 +133,7 @@ def report(A, B, base_name, new_name, checks=""):
           "## Layout quality", "", "Judge by this table. Counts under Totals (traces, vias) are facts, not scores.", "",
           "| Item | baseline | new |", "|---|---|---|",
           *(f"| {' | '.join(r)} |" for r in quality.metric_rows(qa["metrics"], qb["metrics"])),
-          f"| GND vias: beside pad / return / plane / no job | {jobs_text(qa)} | {jobs_text(qb)} |", "",
+          f"| GND vias: beside pad / return / crossing / plane / no job | {jobs_text(qa)} | {jobs_text(qb)} |", "",
           "Baseline behind new: " + ("; ".join(quality.behind(qa["metrics"], qb["metrics"])) or "nothing").replace("reference", "new"), "",
           "## Totals", "", "| Item | baseline | new |", "|---|---|---|",
           f"| traces | {len(A['lines'])} | {len(B['lines'])} |",

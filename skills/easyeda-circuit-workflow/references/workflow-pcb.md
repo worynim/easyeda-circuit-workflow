@@ -52,6 +52,7 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    - Distribute power in branches from the source or bulk C instead of one long chain (W32). One C per N loads → feed line to each C + local line from the C to its N loads (W33). Draw rings as arcs (W34). Power widths: sum loads that run at the same time and widen beyond the minimum when there is room (trace-width procedure).
    - Keep one GND and do not split it. Separate analog and digital by placement (W5).
    - GND vias by job (W35): beside GND pads, beside layer changes, and where the planes need tying. No target for the count.
+   - **Follow the return current (W38)**: for supplies, draw the straight way back to the source and put facing vias where a long cut blocks it; for signals, put GND vias at the corners of every crossing with a trace on the other side (four, at least the two across the cut on one side of the signal).
    - No trace between the pads of a small part or under a small power IC; fill with GND (W36).
    - After rebuilding fills, remove floating copper islands and pieces that touch at only one point (W28).
    - Keep switching regulators' high-current loop as small as possible (W25); route USB D+/D− paired and side by side (W26).
@@ -77,7 +78,7 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    python3 scripts/pcb_route_check.py --save pcb_dump.json
    python3 scripts/pcb_layout_review.py --from pcb_dump.json [--ref <dump of a board the user finished by hand>]
    ```
-   It lists detours, supply caps as stubs, traces under small parts, traces wider than pads, missing return and pad vias, loose plane areas, vias with no job, and related nets that run apart (LR-A–LR-I). Look at each layer image as well. Fix the findings, starting with those a part move solves, and run it again. Show the board when every finding is fixed or has a written reason, and no number is behind the reference without one.
+   It lists detours, supply caps as stubs, traces under small parts, traces wider than pads, missing return and pad vias, loose plane areas, vias with no job, related nets that run apart, crossings without a return path and long cuts tied on one side only (LR-A–LR-K). Look at each layer image as well. Fix the findings, starting with those a part move solves, and run it again. Show the board when every finding is fixed or has a written reason, and no number is behind the reference without one.
    Before the user edits the routing, keep this state as a baseline (dump, snapshots, check results). After their edit, compare and learn from it (`pcb-rules.md` "Review method"):
    ```bash
    python3 scripts/pcb_route_compare.py review/route_v1/pcb_dump.json --base-images review/route_v1

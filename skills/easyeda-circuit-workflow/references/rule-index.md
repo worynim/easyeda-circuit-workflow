@@ -145,8 +145,9 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W35 | pcb-rules.md | Every GND via has a job; judge vias by place, not by count. Jobs: ① beside a GND pad,… | auto | LR-F, LR-G, LR-H | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 | W36 | pcb-rules.md | No trace between the two pads of a resistor, capacitor or other small part, and no… | auto | LR-C |  | test_layout_review.py |
 | W37 | pcb-rules.md | Review the layout yourself before showing it. After DRC and RC-A–K pass, run… | partial |  | pcb_layout_review.py | test_layout_review.py |
+| W38 | pcb-rules.md | Place GND vias by thinking where the return current flows (2-layer boards; 4+ layers:… | auto | LR-J, LR-K | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 
-133 rules: 34 auto, 14 partial, 85 manual.
+134 rules: 35 auto, 14 partial, 85 manual.
 
 ## Checks
 
@@ -172,6 +173,8 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | LR-G | pcb_layout_review.py | plane tie | W35 | test_layout_review.py |
 | LR-H | pcb_layout_review.py | idle via | W35 | test_layout_review.py |
 | LR-I | pcb_layout_review.py | bundle | W15 | test_layout_review.py |
+| LR-J | pcb_layout_review.py | crossing | W38 | test_layout_review.py |
+| LR-K | pcb_layout_review.py | long cut | W38 | test_layout_review.py |
 | HS-A | pcb_hs_check.py | pair skew | DP3 | test_hs.py |
 | HS-B | pcb_hs_check.py | pair vias | DP5 | test_hs.py |
 | HS-C | pcb_hs_check.py | coupling | DP2 | test_hs.py |

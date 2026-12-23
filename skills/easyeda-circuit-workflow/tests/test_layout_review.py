@@ -107,7 +107,7 @@ class ViaJobs(unittest.TestCase):
         d = board(vias=[via("GND", 60, 0), via("S", 1000, 0), via("GND", 1040, 0), via("GND", 500, 500), via("GND", 530, 500),
                         via("S", 1500, 1500)], pads=[g, pad("U2", 1, "GND", 1800, 0)])
         j = lr.via_jobs(d)
-        self.assertEqual(j["jobs"], {"pad": 1, "return": 1, "plane": 1})
+        self.assertEqual(j["jobs"], {"pad": 1, "return": 1, "crossing": 0, "plane": 1})
         self.assertEqual(len(j["idle"]), 1)
         self.assertEqual(len(j["no_return"]), 1)
         self.assertEqual(j["no_pad"][0].split()[0], "U2.1")
@@ -132,6 +132,70 @@ class ViaJobs(unittest.TestCase):
         self.assertFalse(any(210 < x < 790 and 210 < y < 790 for x, y in pts))
         self.assertTrue(any(x > 850 for x, _ in pts))
         self.assertIn("G", lr.review(board())["skipped"])
+
+
+class ReturnPaths(unittest.TestCase):
+    """A top signal crosses a bottom trace that cuts the GND plane: its return current goes over the cut through GND vias."""
+    SIG, CUT = line("CK", (1000, 0), (1000, 2000)), line("D", (800, 1000), (1200, 1000), layer=2)
+
+    def j(self, *vias, lines=None, **kw):
+        return lr.review(board(lines or [self.SIG, self.CUT], [via("GND", x, y) for x, y in vias], **kw))["findings"]["J"]
+
+    def test_pair_across_the_cut(self):
+        a, b, c, e = (960, 960), (960, 1040), (1040, 960), (1040, 1040)
+        self.assertEqual(self.j(a, b, c, e), [])
+        self.assertEqual(self.j(a, b), [])            # two are enough: both on one side of the signal, across the cut
+        self.assertEqual(self.j(c, e), [])
+        self.assertEqual(len(self.j(a, c)), 1)        # both on the same side of the cut
+        self.assertEqual(len(self.j(a, e)), 1)        # diagonal: the signal separates them on its own layer
+        self.assertEqual(len(self.j((600, 960), (600, 1040))), 1)   # too far
+        self.assertEqual(len(self.j()), 1)
+
+    def test_which_crossings_count(self):
+        vbat = line("VBAT", (1000, 0), (1000, 2000))
+        self.assertEqual(self.j(lines=[vbat, line("5V", (800, 1000), (1200, 1000), layer=2)]), [])   # supplies: LR-K instead
+        self.assertEqual(self.j(lines=[self.SIG, line("D", (800, 1000), (1200, 1000))]), [])         # same layer
+        self.assertEqual(len(self.j(lines=[self.SIG, line("WS", (1020, 0), (1020, 2000)), self.CUT])), 1)   # one bundle, one crossing
+        r = lr.review(board([self.SIG, self.CUT], copperLayers=[{"id": 1}, {"id": 2}, {"id": 15}, {"id": 16}]))
+        self.assertIn("J", r["skipped"])
+
+    def test_crossing_via_has_a_job(self):
+        d = board([self.SIG, self.CUT], [via("GND", 960, 960), via("GND", 960, 1040)])
+        self.assertEqual((lr.via_jobs(d)["jobs"]["crossing"], lr.via_jobs(d)["idle"]), (2, []))
+
+    def cut_board(self, *vias):
+        pours = [{"id": "t", "net": "GND", "layer": 1}, {"id": "b", "net": "GND", "layer": 2}]
+        sq = square(0, 0, 1000, 400)
+        low = [square(0, 0, 1000, 190), square(0, 210, 1000, 400)]
+        return board([line("5V", (0, 200), (1000, 200), layer=2), line("X", (0, 390), (1000, 390)), line("X", (0, 380), (1000, 380))],
+                     [via("GND", x, y) for x, y in vias], pours=pours,
+                     fills=[{"pour": "t", "layer": 1, "path": sq}] + [{"pour": "b", "layer": 2, "path": q} for q in low])
+
+    def test_long_cut_needs_ties_on_both_sides(self):
+        xs = range(50, 1000, 150)
+        both = self.cut_board(*[(x, y) for x in xs for y in (150, 250)])
+        one = self.cut_board(*[(x, 150) for x in xs])
+        self.assertEqual(lr.review(both)["findings"]["K"], [])
+        self.assertEqual(len(lr.review(one)["findings"]["K"]), 1)
+        self.assertEqual(lr.via_jobs(both)["idle"], [])
+
+    def test_planner_adds_them(self):
+        p = {"board": [0, 0, 2000, 2000], "stitch": {"net": "GND", "near_pads": False, "grid_mm": 0},
+             "routes": [{"net": "CK", "layer": 1, "width_mm": 0.25, "points": [[1000, 100], [1000, 1900]]},
+                        {"net": "WS", "layer": 1, "width_mm": 0.25, "points": [[1020, 100], [1020, 1900]]},
+                        {"net": "D", "layer": 2, "width_mm": 0.25, "points": [[850, 1000], [1150, 1000]]}]}
+        d, r = plan.build(p, board())
+        d["vias"] += plan.add_stitching(d, p, r)
+        c, = lr.crossings(d)
+        self.assertEqual(len(lr.corners_tied(c, lr.gnd_ties(d)[0])), 4)
+        self.assertEqual(len(d["vias"]), 4)
+        self.assertEqual(route.check(d)["H"], [])
+        p["routes"][2]["points"] = [[200, 1000], [1800, 1000]]     # now also a long cut
+        d, r = plan.build(p, board())
+        d["vias"] += plan.add_stitching(d, p, r)
+        ys = [v["y"] > 1000 for v in d["vias"]]
+        self.assertGreater(min(sum(ys), len(ys) - sum(ys)), 3)
+        self.assertEqual(route.check(d)["H"], [])
 
 
 class Stitching(unittest.TestCase):

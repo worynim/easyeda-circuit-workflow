@@ -58,7 +58,7 @@ skills/easyeda-circuit-workflow/
     pcb_ratsnest.py             배치 비교: 연결선 교차 수·길이 합 (2핀 신호, 전체 신호, 전원), --chain 으로 전원 길이 되돌아가는지 검사 (회로도 넷을 Unique ID로 맞춤, 배선 전)
     pcb_route_check.py          배선 요약과 PASS/FAIL 검사 A–K (각도, 떠 있는 선, 꺾임, SMD 진입·출구, 간격, 비아-패드, 외곽, 떠 있는 구리). 내층 포함
     pcb_route_compare.py        배선 기준본 ↔ 수정본 비교 (면별 GND 외 구리, GND 조각 수, 신호 비아, 채움, 금지 구역, 넷별 변화)
-    pcb_layout_review.py        배선 품질 자가 검토 LR-A–I (돌아가는 선, 커패시터를 비켜 가는 전원, 작은 부품 밑 배선, 비아의 역할과 빈자리, 나란히 가지 않는 선). --ref 로 기준 보드와 비교
+    pcb_layout_review.py        배선 품질 자가 검토 LR-A–K (돌아가는 선, 커패시터를 비켜 가는 전원, 작은 부품 밑 배선, 비아의 역할과 빈자리, 나란히 가지 않는 선, 리턴 전류가 끊기는 교차점과 긴 GND 절단). --ref 로 기준 보드와 비교
     pcb_hs_check.py             고속·차동 넷 검사 A–H (쌍 길이차, 비아, 결합, 기준면 연속, 리턴 비아, 간격, 스텁, 외곽)
     pcb_geom.py                 패드 모양(회전한 사각·타원)과 거리 계산 (검사 스크립트 공용)
     pcb_plan_route.py           계획 배선 JSON 검사 + GND 스티칭 비아 → route_out.json
