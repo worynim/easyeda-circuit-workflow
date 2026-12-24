@@ -8,20 +8,22 @@ Usage:
   python3 scripts/pcb_layout_review.py                       # current PCB
   python3 scripts/pcb_layout_review.py --from dump.json      # dump saved with pcb_route_check.py --save (offline)
   python3 scripts/pcb_layout_review.py --from dump.json --ref good_board.json   # next to a board the user finished by hand
-  python3 scripts/pcb_layout_review.py --json | --strict     # JSON output | exit code 1 when anything is found
+  python3 scripts/pcb_layout_review.py --json | --strict     # JSON output | exit code 1 when anything but a note is found
 
 Checks (printed as LR-A … LR-K):
   A detour    routed length over 1.3 × the shortest tree between the net's pads, and over 5 mm longer (W23)
   B cap order    a capacitor on a supply net whose removal does not split supply and loads: a stub, not in the path (W24).
             For caps in the path it lists the parts on each side: every load must be on the other side from the supply.
             Supply nets with a pour or copper fill are not evaluated
-  C under parts    a trace between the two pads of a small part, or across the inside of a small SMD IC (W36)
+  C under parts    a trace between the two pads of a small part, or across the inside of a small SMD IC (W36). Switches and connectors
+            are not evaluated: only their pads matter there
   D width    a trace wider than the pad it enters (W8)
-  E return via    a signal or power via without a GND via or GND through-hole pad within 2 mm (W18)
-  F GND pad    a GND SMD pad without a GND via within 2 mm of its edge (W35)
-  G plane tie    area with GND on both outer layers, farther than 6 mm from the nearest GND via or through-hole pad (W35)
-  H idle via    a GND via with no job: no layer change, GND pad or crossing at it, and another tie closer than 2.5 mm that
-            no trace separates from it (W35)
+  E return via    a signal or power via without a GND via or GND through-hole pad within 3 mm (W18; aim for 2 mm)
+  F GND pad    a GND SMD pad without a GND via within 2 mm of its edge (W35). Pieces of one pad count once. Pads with no GND
+            on both sides around them (antenna keepout) are left out: a via there reaches no plane
+  G plane tie    area with GND on both outer layers, farther than 8 mm from the nearest GND via or through-hole pad (W35)
+  H extra via    a note, not a fault: a GND via without a layer change, GND pad or crossing at it, and with another tie
+            closer than 2 mm that no trace separates from it (W35). Harmless; leave it unless it is in the way
   I bundle    two signal nets linking the same parts that run apart for over half of the shorter one (W15)
   J crossing    a signal crosses a trace of the other side, and its return current has no way over that cut: no pair of GND
             ties close by, one on each side of the crossed trace and both on the same side of the signal (W38).
@@ -30,8 +32,8 @@ Checks (printed as LR-A … LR-K):
             6 mm that is reachable without crossing a trace: current has to walk around the cut (W38)
             For J and K, first try to remove or shorten the cut; vias are the repair for what is left (W38)
 
-There is no target for the number of vias: E, F, J and K say where one is missing, G where the planes are loose, H where one does
-nothing. The same numbers as ratios make boards of different size comparable (--ref).
+There is no target for the number of vias: E, F, J and K say where one is missing, G where the planes are loose, H where
+one repeats its neighbor. The same numbers as ratios make boards of different size comparable (--ref).
 Units: dumps are mil, the report is mm. Not evaluated is never a pass.
 """
 import argparse
@@ -48,9 +50,13 @@ import pcb_route_check as rc  # noqa: E402
 from pcb_geom import MM, Pad, dist, point_seg_dist, seg_seg_dist  # noqa: E402
 from pcb_ratsnest import is_ground, is_power, tree  # noqa: E402
 
-NEAR = 2.0 * MM          # a return via or pad via counts within this distance
-TIE_GAP = 6.0 * MM       # farther than this from a tie: loose plane
-TIE_MIN = 2.5 * MM       # a stitching via closer than this to another tie adds nothing
+NEAR = 2.0 * MM          # a pad via counts within this distance of the pad edge
+RETURN_NEAR = 3.0 * MM   # a return via counts within this distance of the layer change
+LOOSE = 8.0 * MM         # farther than this from a tie: loose plane
+TIE_GAP = 6.0 * MM       # reach of a tie beside a long cut
+TIE_MIN = 2.0 * MM       # a stitching via closer than this to another tie adds nothing
+ONE_PAD = 3.0 * MM       # pads with the same number closer than this are pieces of one pad
+NO_BODY = re.compile(r"(SW|S|K|BTN|J|P|H|CN|CON|USB|BT)\d")   # switches, connectors: no LR-C
 DETOUR, DETOUR_MM = 1.3, 5.0
 SMALL_PAIR = 6.0 * MM    # 2-pad parts up to this pad distance
 SMALL_IC = 8.0 * MM      # ICs up to this size (modules are judged by W14/W22)
@@ -61,8 +67,9 @@ CROSS_JOIN = 2.0 * MM     # crossings closer than this are one bundle crossing
 CUT_LEN = 10.0 * MM      # shorter cuts are walked around easily
 NAMES = {"A": "detour", "B": "supply cap as a stub", "C": "trace under a small part", "D": "trace wider than its pad",
          "E": "layer change without return via", "F": "GND pad without a via nearby", "G": "loose GND plane area",
-         "H": "GND via with no job", "I": "related nets not bundled",
+         "H": "GND via beside another tie (note)", "I": "related nets not bundled",
          "J": "crossing without a return path", "K": "long cut without ties on both sides"}
+NOTES = {"H"}            # shown, but not counted by --strict
 
 
 def mm(v):
@@ -239,7 +246,7 @@ def under_parts(d):
                     {l["net"] for l in near if l["net"] not in nets and seg_seg_dist(l["a"], l["b"], *c) == 0})]
             continue
         poly = hull(c)
-        if len(poly) < 3 or max(dist(p, q) for p, q in itertools.combinations(poly, 2)) > SMALL_IC:
+        if NO_BODY.match(des or "") or len(poly) < 3 or max(dist(p, q) for p, q in itertools.combinations(poly, 2)) > SMALL_IC:
             continue
         inside = {}
         for l in near:
@@ -311,13 +318,13 @@ def plane_points(d, step=1.0 * MM):
 
 
 def loose_areas(pts, ties):
-    """(areas farther than TIE_GAP from a tie, median distance, 95 % distance). Worst point of each area first."""
+    """(areas farther than LOOSE from a tie, median distance, 95 % distance). Worst point of each area first."""
     ds = sorted(((nearest(p, ties), p) for p in pts), reverse=True)
     out, seen = [], []
     for v, p in ds:
-        if v <= TIE_GAP:
+        if v <= LOOSE:
             break
-        if nearest(p, seen) > 2 * TIE_GAP:
+        if nearest(p, seen) > 2 * LOOSE:
             seen.append(p)
             out.append(f"{at(*p)}: nearest GND via {mm(v) if v < 1e9 else '-'} mm away")
     n = len(ds)
@@ -326,7 +333,7 @@ def loose_areas(pts, ties):
 
 def two_sided(d):
     """False on boards with inner copper: there the next inner plane carries the return current, not the other outer side."""
-    return not any(L.get("id", 0) >= 15 for L in d.get("copperLayers") or []) and not any(l["layer"] >= 15 for l in d["lines"])
+    return not any(L.get("id", 0) >= 15 for L in rc.used_layers(d)) and not any(l["layer"] >= 15 for l in d["lines"])
 
 
 def meet(a, b, c, d):
@@ -441,21 +448,37 @@ def long_cuts(d, ties):
     return [f"{net}: {len(ps)} spots beside it, first {at(*ps[0])}" for net, ps in sorted(bad.items(), key=lambda kv: -len(kv[1]))]
 
 
-def via_jobs(d):
-    """Jobs of the GND vias and the places that miss one."""
+def gnd_pad_groups(gpads, pts):
+    """GND SMD pads as [[Pad, ...]]: the pieces of one pad together. pts (plane_points): leave out pads where no GND on both
+    sides is near, a via there has nothing to connect to."""
+    out = []
+    for _, p in gpads:
+        g = next((g for g in out if any((q.des, q.num, q.layer) == (p.des, p.num, p.layer) and dist((q.x, q.y), (p.x, p.y)) <= ONE_PAD
+                                        for q in g)), None)
+        if g is None:
+            out.append([p])
+        else:
+            g.append(p)
+    return [g for g in out if not pts or any(p.edge_dist(q) <= NEAR for p in g for q in pts)]
+
+
+def via_jobs(d, pts=None):
+    """Jobs of the GND vias and the places that miss one. pts: plane_points(d), None if unknown."""
     vias, tht = gnd_ties(d)
     ties = vias + tht
     change = [v for v in d["vias"] if v["net"] and not is_ground(v["net"])]
     gpads = [(q, p) for q, p in ((q, Pad.from_dump(q)) for q in d["pads"]) if p.smd and is_ground(p.net)]
-    no_return = [f"{v['net']} via {at(v['x'], v['y'])}" for v in change if nearest((v["x"], v["y"]), ties) > NEAR]
-    no_pad = [f"{p.des}.{p.num} {at(p.x, p.y)}" for _, p in gpads if min((p.edge_dist(t) for t in ties), default=1e9) > NEAR]
+    no_return = [f"{v['net']} via {at(v['x'], v['y'])}" for v in change if nearest((v["x"], v["y"]), ties) > RETURN_NEAR]
+    groups = gnd_pad_groups(gpads, pts)
+    no_pad = [f"{g[0].des}.{g[0].num} {at(g[0].x, g[0].y)}" for g in groups
+              if min((p.edge_dist(t) for p in g for t in ties), default=1e9) > NEAR]
     jobs, kept, rest, idle = {"pad": 0, "return": 0, "crossing": 0, "plane": 0}, list(tht), [], []
     cross = crossings(d) if two_sided(d) else []
     walls = [l for l in d["lines"] if l["net"] and not is_ground(l["net"]) and l["layer"] in (1, 2)]
     for v in vias:
         if any(p.edge_dist(v) <= NEAR for _, p in gpads):
             jobs["pad"] += 1
-        elif any(dist(v, (c["x"], c["y"])) <= NEAR for c in change):
+        elif any(dist(v, (c["x"], c["y"])) <= RETURN_NEAR for c in change):
             jobs["return"] += 1
         elif any(corners_tied(c, [v]) for c in cross):
             jobs["crossing"] += 1
@@ -470,7 +493,7 @@ def via_jobs(d):
         else:
             idle.append(f"GND via {at(*v)}")
     open_cross = [f"{' × '.join(c['nets'][:4])} {at(*c['at'])}" for c in cross if not bridged(corners_tied(c, ties))]
-    return {"open_cross": open_cross, "crossings": len(cross), "jobs": jobs, "idle": idle, "no_return": no_return, "changes": len(change), "no_pad": no_pad, "gnd_pads": len(gpads)}
+    return {"open_cross": open_cross, "crossings": len(cross), "jobs": jobs, "idle": idle, "no_return": no_return, "changes": len(change), "no_pad": no_pad, "gnd_pads": len(groups)}
 
 
 # ---------------------------------------------------------------- I bundles
@@ -511,9 +534,9 @@ def review(d):
     if unknown:
         skipped["B"] = "supply net is a pour: " + ", ".join(unknown)
     f["C"], f["D"] = under_parts(d), wide_entries(d)
-    v = via_jobs(d)
-    f["E"], f["F"], f["H"] = v["no_return"], v["no_pad"], v["idle"]
     pts, ties = plane_points(d), sum(gnd_ties(d), [])
+    v = via_jobs(d, pts)
+    f["E"], f["F"], f["H"] = v["no_return"], v["no_pad"], v["idle"]
     f["G"] = []
     if pts and ties:
         f["G"], med, far = loose_areas(pts, ties)
@@ -577,7 +600,7 @@ def main():
     ap.add_argument("--from", dest="src", help="saved dump JSON (pcb_route_check.py --save)")
     ap.add_argument("--ref", help="dump of a board the user finished by hand: print its numbers alongside")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--strict", action="store_true", help="exit code 1 when anything is found")
+    ap.add_argument("--strict", action="store_true", help="exit code 1 when anything but a note (LR-H) is found")
     outcap.add_args(ap)
     a = ap.parse_args()
 
@@ -604,11 +627,11 @@ def main():
             print(f"{row[0]:<36} {row[1]:>14}" + (f"   reference {row[2]}" if ref else ""))
         j = r["jobs"]
         print(f"GND vias by job: beside a GND pad {j['pad']}, return for a layer change {j['return']}, "
-              f"beside a crossing {j['crossing']}, joining planes {j['plane']}, none {len(r['findings']['H'])}\n")
+              f"beside a crossing {j['crossing']}, joining planes {j['plane']}, beside another tie {len(r['findings']['H'])}\n")
         lim, was_cut = outcap.limit_of(a), False
         for k, name in NAMES.items():
             items = r["findings"][k]
-            state = "NOT EVALUATED" if k in r["skipped"] and not items else "ok" if not items else f"look at {len(items)}"
+            state = "NOT EVALUATED" if k in r["skipped"] and not items else "ok" if not items else f"note {len(items)}" if k in NOTES else f"look at {len(items)}"
             print(f"LR-{k} {name:<32} {state}" + (f" ({r['skipped'][k]})" if k in r["skipped"] else ""))
             was_cut |= outcap.print_items(items, lim)
             if k == "B" and r["caps"]:
@@ -620,7 +643,7 @@ def main():
             outcap.note_saved(outcap.save_full(r, "pcb_layout_review"))
         print("\nFix each finding or write down why it stays (W37). A finding whose cause is a part position is fixed by moving the part.\n"
               "For LR-J and LR-K, remove or shorten the cut first; add vias only for what is left (W38).")
-    raise SystemExit(1 if a.strict and any(r["findings"].values()) else 0)
+    raise SystemExit(1 if a.strict and any(v for k, v in r["findings"].items() if k not in NOTES) else 0)
 
 
 if __name__ == "__main__":

@@ -125,7 +125,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W15 | pcb-rules.md | Do not use the autorouter's result as is. First decide a route plan (per-net exit… | auto | LR-I | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 | W16 | pcb-rules.md | 2-layer boards (4+ layers: high-speed-rules.md M2–M7): gather signals on one side and… | partial |  | pcb_route_check.py, pcb_route_compare.py | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py, test_return_path.py |
 | W17 | pcb-rules.md | Signals do not graze past pads; they branch into the pad (T-branch). Exception: a… | manual |  |  |  |
-| W18 | pcb-rules.md | Make return paths with GND stitching vias: ① a GND via within 2 mm of every via where… | auto | LR-E | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
+| W18 | pcb-rules.md | Make return paths with GND stitching vias: ① a GND via beside every via where a signal… | auto | LR-E | pcb_plan_route.py | test_apply.py, test_checks.py, test_layout_review.py |
 | W19 | pcb-rules.md | Separate noisy traces from sensitive ones. Between switching nodes, PWM, motor/speaker… | manual |  |  |  |
 | W20 | pcb-rules.md | Do not enter SMD square pads at 45°. Enter straight along the pad axis, then bend.… | auto | RC-F |  | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py |
 | W21 | pcb-rules.md | Decide routing topology at the placement stage, and change the schematic to fit the… | partial |  | pcb_ratsnest.py | test_layout_review.py, test_offline.py |
@@ -172,7 +172,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | LR-E | pcb_layout_review.py | return via | W18 | test_layout_review.py |
 | LR-F | pcb_layout_review.py | GND pad | W35 | test_layout_review.py |
 | LR-G | pcb_layout_review.py | plane tie | W35 | test_layout_review.py |
-| LR-H | pcb_layout_review.py | idle via | W35 | test_layout_review.py |
+| LR-H | pcb_layout_review.py | extra via | W35 | test_layout_review.py |
 | LR-I | pcb_layout_review.py | bundle | W15 | test_layout_review.py |
 | LR-J | pcb_layout_review.py | crossing | W38 | test_layout_review.py |
 | LR-K | pcb_layout_review.py | long cut | W38 | test_layout_review.py |

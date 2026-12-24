@@ -134,6 +134,55 @@ class ViaJobs(unittest.TestCase):
         self.assertIn("G", lr.review(board())["skipped"])
 
 
+class RealDumpValues(unittest.TestCase):
+    """Values as EasyEDA returns them: unused layers in the list, arcs in fill outlines, round pads with one side in mm."""
+
+    def test_unused_inner_layers(self):
+        L = [{"id": 1, "status": 1}, {"id": 2, "status": 2}, {"id": 15, "status": 0}]
+        self.assertEqual([x["id"] for x in route.used_layers({"copperLayers": L})], [1, 2])
+        self.assertTrue(lr.two_sided(board(copperLayers=L)))
+        self.assertFalse(lr.two_sided(board(copperLayers=L[:2] + [{"id": 15, "status": 1}])))
+        self.assertTrue(plan.layer_issues({"routes": [{"net": "S", "layer": 15}]}, {"copperLayers": L}))
+
+    def test_arcs(self):
+        a, b = (-0.024544685788284292, 194.87558845429183), (59.46512, -185.58123580048093)
+        pts = route.ring_points([*a, "ARC", -162.2403880205697, *b, "L", 59.46512, -157.48713])
+        self.assertEqual(pts[-2:], [b, (59.46512, -157.48713)])
+        self.assertTrue(all(abs((x * x + y * y) ** .5 - 194.8756) < 0.01 for x, y in pts[:-1]))   # center (0, 0)
+        self.assertGreater(max(x for x, _ in pts), 194)                                          # clockwise: over the right side
+        hole = route.ring_points([122.7096963932085, -125.64079826695283, "ARC", 70.57419540189949, 124.76684026018822, -127.81563793797604])
+        self.assertTrue(all(abs(((x - 125.275) ** 2 + (y + 125.275) ** 2) ** .5 - 2.591) < 0.01 for x, y in hole))
+        circle = route.ring_points([10, 0, "ARC", 180, -10, 0, "ARC", 180, 10, 0])
+        area = sum(circle[i - 1][0] * circle[i][1] - circle[i][0] * circle[i - 1][1] for i in range(len(circle))) / 2
+        self.assertAlmostEqual(area, 314.16, delta=4)
+
+    def test_round_pad_units(self):
+        def size(shape, hole):
+            p = lr.Pad.from_dump(dict(pad("J1", 1, "A", 0, 0, layer=12, shape=shape), hole=hole))
+            return round(p.w), round(p.h), p.kind
+        self.assertEqual(size(["ELLIPSE", 1.7, 66.9], ["ROUND", 43.308, 43.308])[:2], (67, 67))
+        self.assertEqual(size(["ELLIPSE", 66.9, 66.9], ["ROUND", 43.308, 43.308])[:2], (67, 67))   # already right: unchanged
+        self.assertEqual(size(["OVAL", 1.2, 70.9], ["SLOT", 31.496, 47.244]), (47, 71, "oval"))
+        self.assertEqual(size(["ELLIPSE", 59.1, 59.1], None)[:2], (59, 59))
+        wide = board([line("A", (0, 0), (300, 0), w=40)], pads=[dict(pad("J1", 1, "A", 0, 0, layer=12, shape=["ELLIPSE", 1.7, 66.9]), hole=["ROUND", 43.3, 43.3])])
+        self.assertEqual(lr.wide_entries(wide), [])
+
+    def test_gnd_pads_that_cannot_or_need_not_have_a_via(self):
+        pieces = [pad("M1", 3, "GND", 300, 300), pad("M1", 3, "GND", 360, 300)]
+        self.assertEqual(lr.via_jobs(board(pads=pieces))["gnd_pads"], 1)
+        self.assertEqual(lr.via_jobs(board(vias=[via("GND", 430, 300)], pads=pieces))["no_pad"], [])
+        pours = [{"id": "t", "net": "GND", "layer": 1}, {"id": "b", "net": "GND", "layer": 2}]
+        fills = [{"pour": p, "layer": n, "path": square(0, 0, 1000, 1000)} for p, n in (("t", 1), ("b", 2))]
+        d = board(vias=[via("GND", 900, 900)], pads=pieces + [pad("D1", 1, "GND", 1800, 1800)], pours=pours, fills=fills)
+        self.assertEqual([x.split()[0] for x in lr.review(d)["findings"]["F"]], ["M1.3"])   # D1: no plane there (keepout)
+
+    def test_switch_is_not_an_ic(self):
+        spots = [(0, 0), (0, 200), (150, 0), (150, 200)]
+        for des, n in (("SW1", 0), ("U1", 1)):
+            ps = [pad(des, i, f"P{i}", x, y) for i, (x, y) in enumerate(spots)]
+            self.assertEqual(len(lr.under_parts(board([line("S", (-300, 100), (400, 100))], pads=ps))), n)
+
+
 class ReturnPaths(unittest.TestCase):
     """A top signal crosses a bottom trace that cuts the GND plane: its return current goes over the cut through GND vias."""
     SIG, CUT = line("CK", (1000, 0), (1000, 2000)), line("D", (800, 1000), (1200, 1000), layer=2)

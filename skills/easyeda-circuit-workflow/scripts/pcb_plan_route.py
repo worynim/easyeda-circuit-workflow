@@ -245,7 +245,7 @@ def add_stitching(d, plan, r, dump_layers=None):
 
 def layer_issues(plan, dump):
     """Routes on non-copper layers, or on copper layers this PCB does not have."""
-    known = {L["id"] for L in dump.get("copperLayers", [])}
+    known = {L["id"] for L in rc.used_layers(dump)}
     out = []
     for i, rt in enumerate(plan.get("routes", [])):
         layer = rt.get("layer")

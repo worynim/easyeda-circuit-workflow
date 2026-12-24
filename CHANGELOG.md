@@ -4,6 +4,18 @@ Versions follow `MAJOR.MINOR.PATCH`: MINOR for new rules, checks or scripts; PAT
 script's options or output change in a way that breaks existing use. Each release gets a git tag `vX.Y.Z`.
 `tools/package_skill.py` reads the top version here into the package.
 
+## 1.4.1 — unreleased
+
+First run of the layout checks on real boards (2 and 4 layers). Results of 1.3.0 and 1.4.0 on real dumps were wrong in three places:
+
+- Unused inner layers are in EasyEDA's layer list (status 0). LR-J, LR-K and `pcb_return_path.py` took every board for a multilayer
+  board and did not run; `pcb_plan_route.py` and `pcb_route_apply.py` accepted routes on layers the board does not have.
+- Arcs in fill outlines were read as straight lines, so most of the GND of a round board was missing. Now followed as chords.
+- Round and oval through-hole pads come with their width in mm and height in mil. Read correctly now (LR-D, RC-B, RC-E).
+- `pcb_layout_review.py` limits set by a board finished by hand: return via 3 mm (was 2), loose plane 8 mm (was 6), LR-H 2 mm (was 2.5)
+  and only a note that `--strict` ignores. LR-C skips switches and connectors. LR-F counts the pieces of one pad once and leaves out
+  pads with no GND plane around them (antenna keepouts). W18 and W35 say the same.
+
 ## 1.4.0 — unreleased
 
 Parts that can still be bought: lifecycle and supply are checked while choosing a part, not after the board is drawn.
