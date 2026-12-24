@@ -14,7 +14,7 @@ First run of the layout checks on real boards (2 and 4 layers). Results of 1.3.0
 - Round and oval through-hole pads come with their width in mm and height in mil. Read correctly now (LR-D, RC-B, RC-E).
 - `pcb_layout_review.py` limits set by a board finished by hand: return via 3 mm (was 2), loose plane 8 mm (was 6), LR-H 2 mm (was 2.5)
   and only a note that `--strict` ignores. LR-C skips switches and connectors. LR-F counts the pieces of one pad once and leaves out
-  pads with no GND plane around them (antenna keepouts). W18 and W35 say the same.
+  pads with no GND on any other layer around them (antenna keepouts). LR-E counts vias of one net side by side once. W18 and W35 say the same.
 
 ## 1.4.0 — unreleased
 

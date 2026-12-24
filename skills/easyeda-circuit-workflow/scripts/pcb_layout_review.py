@@ -18,9 +18,10 @@ Checks (printed as LR-A … LR-K):
   C under parts    a trace between the two pads of a small part, or across the inside of a small SMD IC (W36). Switches and connectors
             are not evaluated: only their pads matter there
   D width    a trace wider than the pad it enters (W8)
-  E return via    a signal or power via without a GND via or GND through-hole pad within 3 mm (W18; aim for 2 mm)
+  E return via    a signal or power via without a GND via or GND through-hole pad within 3 mm (W18; aim for 2 mm).
+            Vias of one net side by side count as one
   F GND pad    a GND SMD pad without a GND via within 2 mm of its edge (W35). Pieces of one pad count once. Pads with no GND
-            on both sides around them (antenna keepout) are left out: a via there reaches no plane
+            on any other layer around them (antenna keepout) are left out: a via there reaches no plane
   G plane tie    area with GND on both outer layers, farther than 8 mm from the nearest GND via or through-hole pad (W35)
   H extra via    a note, not a fault: a GND via without a layer change, GND pad or crossing at it, and with another tie
             closer than 2 mm that no trace separates from it (W35). Harmless; leave it unless it is in the way
@@ -55,6 +56,7 @@ RETURN_NEAR = 3.0 * MM   # a return via counts within this distance of the layer
 LOOSE = 8.0 * MM         # farther than this from a tie: loose plane
 TIE_GAP = 6.0 * MM       # reach of a tie beside a long cut
 TIE_MIN = 2.0 * MM       # a stitching via closer than this to another tie adds nothing
+ONE_CHANGE = 2.0 * MM    # vias of one net closer than this are one layer change
 ONE_PAD = 3.0 * MM       # pads with the same number closer than this are pieces of one pad
 NO_BODY = re.compile(r"(SW|S|K|BTN|J|P|H|CN|CON|USB|BT)\d")   # switches, connectors: no LR-C
 DETOUR, DETOUR_MM = 1.3, 5.0
@@ -448,30 +450,53 @@ def long_cuts(d, ties):
     return [f"{net}: {len(ps)} spots beside it, first {at(*ps[0])}" for net, ps in sorted(bad.items(), key=lambda kv: -len(kv[1]))]
 
 
-def gnd_pad_groups(gpads, pts):
-    """GND SMD pads as [[Pad, ...]]: the pieces of one pad together. pts (plane_points): leave out pads where no GND on both
-    sides is near, a via there has nothing to connect to."""
+def pieces(items, same):
+    """Join items that belong together, directly or through others: [[item, ...], ...]"""
     out = []
-    for _, p in gpads:
-        g = next((g for g in out if any((q.des, q.num, q.layer) == (p.des, p.num, p.layer) and dist((q.x, q.y), (p.x, p.y)) <= ONE_PAD
-                                        for q in g)), None)
-        if g is None:
-            out.append([p])
-        else:
-            g.append(p)
-    return [g for g in out if not pts or any(p.edge_dist(q) <= NEAR for p in g for q in pts)]
+    for it in items:
+        hit = [g for g in out if any(same(it, o) for o in g)]
+        out = [g for g in out if g not in hit] + [sum(hit, []) + [it]]
+    return out
 
 
-def via_jobs(d, pts=None):
-    """Jobs of the GND vias and the places that miss one. pts: plane_points(d), None if unknown."""
+def reaches_gnd(d):
+    """f(pad): some other copper layer, inner ones included, has GND within NEAR of the pad, so a via there joins something.
+    True when the dump has no GND fill on another layer."""
+    layers = {f.get("layer") for f in d.get("fills") or []} - {None}
+    fills = {n: layer_fills(d, n) for n in layers}
+    step = 0.5 * MM
+
+    def check(p):
+        other = [f for n, fs in fills.items() if n != p.layer for f in fs]
+        r = p.radius() + NEAR
+        k = range(-math.ceil(r / step), math.ceil(r / step) + 1)
+        near = (q for q in ((p.x + i * step, p.y + j * step) for i in k for j in k) if p.edge_dist(q) <= NEAR)
+        return not other or any(rc.in_fill(q, f) for q in near for f in other)
+    return check
+
+
+def via_jobs(d):
+    """Jobs of the GND vias and the places that miss one."""
     vias, tht = gnd_ties(d)
     ties = vias + tht
     change = [v for v in d["vias"] if v["net"] and not is_ground(v["net"])]
     gpads = [(q, p) for q, p in ((q, Pad.from_dump(q)) for q in d["pads"]) if p.smd and is_ground(p.net)]
-    no_return = [f"{v['net']} via {at(v['x'], v['y'])}" for v in change if nearest((v["x"], v["y"]), ties) > RETURN_NEAR]
-    groups = gnd_pad_groups(gpads, pts)
-    no_pad = [f"{g[0].des}.{g[0].num} {at(g[0].x, g[0].y)}" for g in groups
-              if min((p.edge_dist(t) for p in g for t in ties), default=1e9) > NEAR]
+    # vias of one net side by side are one layer change
+    changes = pieces(change, lambda v, o: v["net"] == o["net"] and dist((v["x"], v["y"]), (o["x"], o["y"])) <= ONE_CHANGE)
+    no_return = []
+    for g in changes:
+        far = [(nearest((v["x"], v["y"]), ties), v) for v in g]
+        gap, v = max(far, key=lambda t: t[0])
+        if gap > RETURN_NEAR:
+            no_return.append(f"{v['net']} via {at(v['x'], v['y'])}" + (f", {len(g)} side by side" if len(g) > 1 else "")
+                             + (f": nearest GND via {mm(gap)} mm" if gap < 1e9 else ""))
+    groups = pieces([p for _, p in gpads], lambda p, q: (p.des, p.num, p.layer) == (q.des, q.num, q.layer)
+                    and dist((p.x, p.y), (q.x, q.y)) <= ONE_PAD)
+    reach = reaches_gnd(d)
+    bare = [g for g in groups if min((p.edge_dist(t) for p in g for t in ties), default=1e9) > NEAR]
+    keepout = [g for g in bare if not any(reach(p) for p in g)]
+    bare = [g for g in bare if g not in keepout]
+    no_pad = [f"{g[0].des}.{g[0].num} {at(g[0].x, g[0].y)}" for g in bare]
     jobs, kept, rest, idle = {"pad": 0, "return": 0, "crossing": 0, "plane": 0}, list(tht), [], []
     cross = crossings(d) if two_sided(d) else []
     walls = [l for l in d["lines"] if l["net"] and not is_ground(l["net"]) and l["layer"] in (1, 2)]
@@ -493,7 +518,7 @@ def via_jobs(d, pts=None):
         else:
             idle.append(f"GND via {at(*v)}")
     open_cross = [f"{' × '.join(c['nets'][:4])} {at(*c['at'])}" for c in cross if not bridged(corners_tied(c, ties))]
-    return {"open_cross": open_cross, "crossings": len(cross), "jobs": jobs, "idle": idle, "no_return": no_return, "changes": len(change), "no_pad": no_pad, "gnd_pads": len(groups)}
+    return {"open_cross": open_cross, "crossings": len(cross), "jobs": jobs, "idle": idle, "no_return": no_return, "changes": len(changes), "no_pad": no_pad, "gnd_pads": len(groups) - len(keepout)}
 
 
 # ---------------------------------------------------------------- I bundles
@@ -535,7 +560,7 @@ def review(d):
         skipped["B"] = "supply net is a pour: " + ", ".join(unknown)
     f["C"], f["D"] = under_parts(d), wide_entries(d)
     pts, ties = plane_points(d), sum(gnd_ties(d), [])
-    v = via_jobs(d, pts)
+    v = via_jobs(d)
     f["E"], f["F"], f["H"] = v["no_return"], v["no_pad"], v["idle"]
     f["G"] = []
     if pts and ties:

@@ -152,6 +152,7 @@ class RealDumpValues(unittest.TestCase):
         self.assertGreater(max(x for x, _ in pts), 194)                                          # clockwise: over the right side
         hole = route.ring_points([122.7096963932085, -125.64079826695283, "ARC", 70.57419540189949, 124.76684026018822, -127.81563793797604])
         self.assertTrue(all(abs(((x - 125.275) ** 2 + (y + 125.275) ** 2) ** .5 - 2.591) < 0.01 for x, y in hole))
+        self.assertGreaterEqual(len(hole), 70 / 5)     # coarser chords hid a detour on a real board
         circle = route.ring_points([10, 0, "ARC", 180, -10, 0, "ARC", 180, 10, 0])
         area = sum(circle[i - 1][0] * circle[i][1] - circle[i][0] * circle[i - 1][1] for i in range(len(circle))) / 2
         self.assertAlmostEqual(area, 314.16, delta=4)
@@ -175,6 +176,17 @@ class RealDumpValues(unittest.TestCase):
         fills = [{"pour": p, "layer": n, "path": square(0, 0, 1000, 1000)} for p, n in (("t", 1), ("b", 2))]
         d = board(vias=[via("GND", 900, 900)], pads=pieces + [pad("D1", 1, "GND", 1800, 1800)], pours=pours, fills=fills)
         self.assertEqual([x.split()[0] for x in lr.review(d)["findings"]["F"]], ["M1.3"])   # D1: no plane there (keepout)
+        d["fills"][0]["path"] = square(0, 0, 100, 100)       # its own side full of traces: the pad still needs a via
+        self.assertEqual([x.split()[0] for x in lr.review(d)["findings"]["F"]], ["M1.3"])
+        d["fills"][1].update(layer=15)                       # the plane is an inner layer
+        self.assertEqual([x.split()[0] for x in lr.review(d)["findings"]["F"]], ["M1.3"])
+
+    def test_vias_side_by_side_are_one_change(self):
+        row = [via("VBAT", 500 + 30 * i, 500) for i in range(6)]
+        j = lr.via_jobs(board(vias=row + [via("GND", 500, 560), via("S", 1500, 500)]))
+        self.assertEqual((j["changes"], len(j["no_return"])), (2, 2))
+        self.assertIn("6 side by side", j["no_return"][0])
+        self.assertEqual(len(lr.via_jobs(board(vias=row + [via("GND", 575, 560), via("S", 575, 600)]))["no_return"]), 0)
 
     def test_switch_is_not_an_ic(self):
         spots = [(0, 0), (0, 200), (150, 0), (150, 200)]

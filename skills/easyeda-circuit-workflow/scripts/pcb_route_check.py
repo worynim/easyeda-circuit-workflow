@@ -52,7 +52,7 @@ from pcb_geom import MM, Pad, corner_angle, dist, octilinear, point_seg_dist, se
 
 TOL = 1.0          # distance at which endpoints count as the same (mil)
 ANGLE_TOL = 0.5    # angle tolerance (degrees)
-ARC_STEP = 15.0    # arcs in copper outlines become chords of at most this angle (degrees) …
+ARC_STEP = 5.0    # arcs in copper outlines become chords of at most this angle (degrees) …
 ARC_SAG = 0.05     # … and at most this far from the arc, in path units (10 mil or mil)
 STITCH_NETS = {"GND"}
 DEFAULTS = {"clearance_mm": 0.2, "edge_mm": 0.3, "via_pad_mm": 0.25, "smd_exit_mm": 1.0}
