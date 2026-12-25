@@ -1,6 +1,7 @@
 # PCB artwork conventions research (routing and silkscreen)
 
 Background material for `pcb-rules.md`. Sources are semiconductor-vendor documents, EDA-company and PCB-fab guides, and open-source hardware company material. The IPC originals are paid and were not read directly; parts where a blog cites IPC are marked "unverified".
+**Where this research and `pcb-rules.md` differ, `pcb-rules.md` applies.** Known differences: splitting directions (top horizontal, bottom vertical) is not used because it cuts the GND side (W16), and text reads in one direction, 0°, with 90° only when unavoidable (S2).
 
 ## 1. Summary: artwork that looks hand-drawn by a person
 
@@ -22,7 +23,7 @@ Background material for `pcb-rules.md`. Sources are semiconductor-vendor documen
 - Recommends surrounding signal lines such as UART with GND copper and stitching them with GND vias.
 
 ### TI
-- SLVA959 (switching power layout best practices): place and route high-current path parts first, the control section in a quiet area, and make GND a stable reference.
+- SLVA959 (motor driver layout best practices): place and route high-current path parts first, the control section in a quiet area, and make GND a stable reference.
 - Common 2-layer board layout: decoupling caps on the same side as the IC, connected without vias. Slow control signals may use the opposite side and vias.
 - Class D amplifiers (SLAA896, etc.): keep the switching node (speaker output) area small, and the power pin → decoupling → GND path short and wide.
 
@@ -62,7 +63,7 @@ Background material for `pcb-rules.md`. Sources are semiconductor-vendor documen
 
 - Espressif PCB Layout Design (ESP32-C3 example): https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c3/pcb-layout-design.html
 - Espressif PCB Layout Design (ESP32-C2 example): https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32c2/pcb-layout-design.html
-- TI SLVA959B layout best practices: https://www.ti.com/document-viewer/lit/html/SLVA959B/GUID-6DD955E8-D335-46E1-8D60-031CDD9B0408
+- TI SLVA959B motor driver layout: https://www.ti.com/document-viewer/lit/html/SLVA959B/GUID-6DD955E8-D335-46E1-8D60-031CDD9B0408
 - TI SLAA896 (class D layout): https://ti.com/lit/pdf/slaa896
 - ADI Staying Well Grounded: https://www.analog.com/en/resources/analog-dialogue/articles/staying-well-grounded.html
 - Altium SMD Entry rule: https://altium.com/documentation/altium-designer/pcb-smt-rule-smd-entry

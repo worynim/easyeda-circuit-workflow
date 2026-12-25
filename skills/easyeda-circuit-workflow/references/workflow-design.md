@@ -50,7 +50,7 @@ Find the chosen C number in the EasyEDA library (`lib_Device.getByLcscIds`) and 
 7. Run verification.
    ```bash
    python3 scripts/sch_erc.py                          # ERC, must be 0
-   python3 scripts/sch_layout_check.py --parts U1,R1,C1  # layout rules L4–L10, L12, L15, R3, R8
+   python3 scripts/sch_layout_check.py --parts U1,R1,C1  # layout rules L4–L10, L12, L15, R3
    ```
    For multiple sheets use `--page <number|name>` or `--all-pages`. List sheets and PCBs with `python3 scripts/eda_exec.py --docs`. Other scripts that read schematics or PCBs also accept `--page`, `--pcb`.
 8. Zoom into screenshots and check by eye (save a region with `scripts/sch_snap.py`, or use the zoom of a screen-control tool). Look for overlaps and awkwardness the automatic checks miss. Before writing "no overlaps", read every piece of text one by one.

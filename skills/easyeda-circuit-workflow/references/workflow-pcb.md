@@ -31,7 +31,7 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    ```
    Design width is max(IPC-2221 width (current × margin), voltage-drop width, floor). Power rails always get the drop check and a via count (`pcb-rules.md` "Trace-width calculation"). The margin is ×2 for average/typical current and ×1 for a worst case that already sums every load's peak. The floor is 0.25 mm for signals and 0.4 mm for power/GND.
    **High-speed nets get their width from impedance, not current.** Decide the layer count (M1), choose the fab's stackup, then get per-layer width and pair spacing from the fab's impedance calculator (M4, H5). The default 4-layer build is L1 signal / L2 GND / L3 power / L4 signal (M2). Change the layer count and register differential pairs in EasyEDA (`api-pitfalls.md` "Layer count / inner layers", "Differential pairs").
-5. **Do not use the autorouter's result as is.** For each net, decide the pin exit direction and corridor in a table (planned routing), check angles, clearances, outline, and body keepouts with the script, then apply (W15, `api-pitfalls.md` "PCB routing and silkscreen scripts").
+5. **Do not use the autorouter's result as is.** For each net, decide the pin exit direction and corridor in a table (planned routing), check angles, clearances, outline, and body keepouts with the script, then apply (W15, `api-pitfalls.md` "Writing PCB routing and silkscreen scripts").
    ```bash
    python3 scripts/pcb_route_check.py --save pcb_dump.json                          # dump pads and outline
    python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json  # check plan JSON + GND stitching vias

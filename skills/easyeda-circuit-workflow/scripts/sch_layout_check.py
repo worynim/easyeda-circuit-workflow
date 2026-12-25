@@ -150,7 +150,7 @@ def check(comps, flags, wires, sheet, tb=None):
     stats["wire_total"], stats["wire_segments"] = total, nseg
     for pt, n in vertex.items():
         if n >= 4:
-            issues.append(f"R8 4-way junction {pt}")
+            issues.append(f"L9 4-way junction {pt}")
 
     for c in comps + flags:
         if c["x"] % 5 or c["y"] % 5:

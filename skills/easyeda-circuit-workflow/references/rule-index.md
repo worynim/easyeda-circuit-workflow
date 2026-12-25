@@ -67,7 +67,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | M2 | high-speed-rules.md | Default 4-layer build: L1 signal + parts / L2 GND plane (unbroken) / L3 power fill +… | manual |  |  |  |
 | M3 | high-speed-rules.md | Put no traces on GND plane layers (L2, and L3 when used as GND). Do not split the… | partial |  | pcb_route_check.py | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py |
 | M4 | high-speed-rules.md | Choose the fab's stackup first, then calculate trace width with that stackup. Even on… | manual |  |  |  |
-| M5 | high-speed-rules.md | Tie outer-layer GND fills densely to L2 GND with vias (pcb-rules.md W18 grid). Keep… | manual |  |  |  |
+| M5 | high-speed-rules.md | Tie outer-layer GND fills densely to L2 GND with vias (pcb-rules.md W35). Keep fill… | manual |  |  |  |
 | M6 | high-speed-rules.md | Connect decoupling caps pad → short trace → via straight to the plane. The C's power… | manual |  |  |  |
 | M7 | high-speed-rules.md | On 4 layers, do not use pcb-rules.md W16 (choosing the signal side on 2 layers).… | manual |  |  |  |
 | P0 | pcb-rules.md | Placement order: ① things whose position is mechanically fixed (connectors, buttons,… | manual |  |  |  |

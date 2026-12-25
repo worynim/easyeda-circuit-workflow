@@ -47,7 +47,7 @@ skills/easyeda-circuit-workflow/
     sch_erc.py, sch_layout_check.py   회로도 ERC, 배치 규칙 검사
     sch_netlist_diff.py         회로도 수정 전후 넷리스트 비교 (의도한 핀 외 연결 변화는 UNEXPECTED, 종료 코드 1)
     easyeda_to_spice.py         EasyEDA 넷리스트 → SPICE (ngspice 실행)
-    trace_width.py              IPC-2221 선폭 계산
+    trace_width.py              선폭 계산: IPC-2221 발열, 전압 강하, 비아 수
     design_calc.py              설계 계산 (크리스털 부하 C, LDO 발열, 분압, LED 저항, 벅 인덕터, 디레이팅)
     pcb_drc.py, pcb_snap.py     PCB DRC (위반 있으면 종료 코드 1), 층별 스냅샷
     pcb_drc_rules.py            DRC 전 설계 규칙 감사 (간격·선폭·비아·외곽 규칙값을 제조사 최소값·스킬 목표와 비교, 못 읽으면 미평가)
@@ -85,11 +85,12 @@ CHANGELOG.md                    버전별 변경 이력
 
 ### 확인된 버전 조합
 
-릴리스마다 실제 보드로 확인한 조합을 적습니다. EasyEDA API 중 BETA 표시가 붙은 것(설계 규칙, 차동 쌍, 층 수 등)은 버전에 따라 바뀔 수 있습니다.
+실제 EasyEDA에서 확인한 조합입니다. 표에 없는 버전은 따로 기록하지 않았습니다. EasyEDA API 중 BETA 표시가 붙은 것(설계 규칙, 차동 쌍, 층 수 등)은 버전에 따라 바뀔 수 있습니다.
 
 | 스킬 | EasyEDA Pro | easyeda-api-skill | Python |
 |---|---|---|---|
-| 1.0.0 | V4.x (빌드 번호 기록 필요) | 기록 필요 | 3.9–3.13 |
+| 1.2.0 | 4.1.128 (macOS, 내장 CLI) | 필요 없음 | 3.9, 3.13 (CI) |
+| 1.0.0 | V4.x (빌드 번호 기록 없음) | 버전 기록 없음 | 3.9, 3.13 (CI) |
 
 연결 확인: EasyEDA Pro를 켠 뒤 `easyeda-pro doctor`가 `"connected":true`인지, `python3 scripts/eda_exec.py --sessions`로 편집기 창(세션)이 보이는지 확인합니다. 창이 여러 개면 `EASYEDA_SESSION=<세션 ID>`를 지정합니다. 자세한 내용(브리지 방식 포함)은 `references/api-pitfalls.md`의 "Connection" 절에 있습니다.
 

@@ -34,7 +34,7 @@ Coordinate units (EasyEDA Pro): 1 schematic unit = 10 mil, y is + upward. The A4
 | L6 | Circuit bbox has inner margin ≥ 50 from the frame and gap ≥ 30 from the title block | | O |
 | L7 | Density: part bbox area / part count ≤ 6000 (flags excluded). A small circuit a person drew neatly is about 5000 | | O |
 | L8 | Coordinates on a 5-unit grid | | O |
-| L9 | Junctions (T-branches) only when truly needed. Use flags for power branches. 4-way junctions are forbidden (R8) | | O (R8) |
+| L9 | Junctions (T-branches) only when truly needed. Use flags for power branches. 4-way junctions are forbidden | | O (4-way junctions only) |
 | L10 | Designator/Value **in the same position on every part**, **to the right or below-right** of the part (default), within 1 grid. Not overlapping other symbols or wires | distance from part bbox ≤ 10 | O (position only; check overlap by eye) |
 | L11 | Right after drawing, zoom into a screenshot and check by eye | | – |
 | R3 | Power flags sit above the pin pointing up (rot 0); GND sits below the pin pointing down | | O |

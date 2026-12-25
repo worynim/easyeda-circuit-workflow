@@ -2,7 +2,7 @@
 """BOM audit (references/part-selection.md): check LCSC numbers, stock, tier, and loading fees for all schematic parts at once.
 
 Usage:
-  python3 scripts/bom_audit.py                    # read the schematic netlist from the bridge and check stock with jlcsearch
+  python3 scripts/bom_audit.py                    # read the schematic netlist from EasyEDA and check stock with jlcsearch
   python3 scripts/bom_audit.py --pcb              # also read PCB part sides, up to whether single-side (Economic) assembly works
   python3 scripts/bom_audit.py --netlist x.json   # from a saved netlist (easyeda_to_spice.py --save-netlist)
   python3 scripts/bom_audit.py --offline          # no internet lookup, only schematic properties (JLCPCB Part Class)

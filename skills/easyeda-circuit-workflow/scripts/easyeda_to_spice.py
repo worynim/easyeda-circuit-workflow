@@ -5,7 +5,7 @@ EasyEDA Pro does not export SPICE netlists directly, so this
 takes the result of eda.sch_Netlist.getNetlist("JLCEDA") and converts it.
 
 Usage:
-  # fetch the current schematic netlist from the bridge, convert + run
+  # fetch the current schematic netlist from EasyEDA, convert + run
   python3 scripts/easyeda_to_spice.py --fetch --vsrc +5V=5 -o sim/out.cir --run
   # convert from a saved netlist file
   python3 scripts/easyeda_to_spice.py netlist.json --vsrc +5V=5 -o sim/out.cir
@@ -112,7 +112,7 @@ def control_block(netlist, vsrcs):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("netlist", nargs="?", help="JLCEDA netlist JSON file")
-    ap.add_argument("--fetch", action="store_true", help="fetch the current schematic netlist from the bridge")
+    ap.add_argument("--fetch", action="store_true", help="fetch the current schematic netlist from EasyEDA")
     ap.add_argument("--page", help="schematic sheet number (from 1) or name to open with --fetch. Fetches that schematic's netlist")
     ap.add_argument("--save-netlist", help="path to save the fetched netlist JSON")
     ap.add_argument("--vsrc", action="append", default=[], help="NET=voltage (e.g. +5V=5)")
