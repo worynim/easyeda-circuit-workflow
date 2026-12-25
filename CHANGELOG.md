@@ -4,6 +4,19 @@ Versions follow `MAJOR.MINOR.PATCH`: MINOR for new rules, checks or scripts; PAT
 script's options or output change in a way that breaks existing use. Each release gets a git tag `vX.Y.Z`.
 `tools/package_skill.py` reads the top version here into the package.
 
+## 1.5.0 — unreleased
+
+Gaps found by comparing the rules with a 24-minute PCB design lecture (그라운드 임베디드, https://www.youtube.com/watch?v=ce-t4BoXpBs).
+Most of it was already covered; only what was missing is added, checked against vendor guides where there is one.
+
+- New P25 (the return current of large loads stays out of the MCU's and sensors' GND) and W40 (shunt sense lines as a Kelvin pair).
+- W4: clearance by voltage above 15 V. W6: the decoupling loop counts, with numbers. W30: fills on both sides from about 5 A.
+  P14: how to route and ground a TVS. P15: parts that meet the case are compared with its openings before routing.
+- D13: pin order of transistors per manufacturer part, connector mating direction. D9: ESD rating of the chosen part.
+- `workflow-pcb.md` 9: 1:1 paper print, order options (finish, thickness, copper, quantity).
+- Not taken over: horizontal/vertical layer directions on 2 layers, because it cuts the GND side (W16).
+- Fix: W39 stood in the "Common mistakes" table of `pcb-rules.md`; it is now in the routing rules.
+
 ## 1.4.1 — unreleased
 
 First run of the layout checks on real boards (2 and 4 layers). Results of 1.3.0 and 1.4.0 on real dumps were wrong in three places:

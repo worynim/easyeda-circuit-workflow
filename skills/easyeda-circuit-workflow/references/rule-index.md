@@ -20,7 +20,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | D6 | design-checklist.md | UART TX↔RX are crossed. Enable polarity (High/Low) is right | manual |  |  |  |
 | D7 | design-checklist.md | LED current-limit resistors and divider resistors are calculated, with the basis left… | partial |  | design_calc.py | test_offline.py |
 | D8 | design-checklist.md | For external power inputs (battery, adapter), the need for reverse-voltage protection,… | manual |  |  |  |
-| D9 | design-checklist.md | The need for ESD protection on data lines leaving the board has been judged | manual |  |  |  |
+| D9 | design-checklist.md | The need for ESD protection on data lines leaving the board has been judged. A chosen… | manual |  |  |  |
 | D10 | design-checklist.md | Designed to be testable: ① a measurement point (test point or exposed pad) on every… | manual |  |  |  |
 | D11 | design-checklist.md | Power budget: on each rail, the sum of the loads' maximum currents is within the… | manual |  |  |  |
 | D12 | design-checklist.md | Inductive loads (motors, relays, solenoids) have a flyback diode or driver-internal… | manual |  |  |  |
@@ -95,6 +95,7 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | P22 | pcb-rules.md | Include mounting height in clearance checks. A module soldered on pin headers stands… | manual |  |  |  |
 | P23 | pcb-rules.md | Lay out the power path before the rest: source → switch/protection → regulator → bulk… | partial |  | pcb_ratsnest.py | test_layout_review.py, test_offline.py |
 | P24 | pcb-rules.md | Small parts beside a pin row (headers, modules) stand parallel, at the pitch of the… | manual |  |  |  |
+| P25 | pcb-rules.md | The return current of large or fast loads does not pass through the GND of the MCU and… | manual |  |  |  |
 | R3 | schematic-rules.md | Power flags sit above the pin pointing up (rot 0); GND sits below the pin pointing down | auto | SL-7 |  | test_checks.py, test_offline.py |
 | R9 | schematic-rules.md | Give important nets short uppercase names (3V3, LED_A). Without a name, the PCB shows… | manual |  |  |  |
 | R10 | schematic-rules.md | Power net and flag names include the voltage: 3V3, 5V, VBAT (short like 3V3 rather… | manual |  |  |  |
@@ -111,9 +112,9 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W1 | pcb-rules.md | Bends are 45° or arcs. No 90° or acute angles. Check both that each segment is… | auto | RC-A, RC-E |  | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py |
 | W2 | pcb-rules.md | Draw power, GND, and important nets first, short and straight. Keep the GND return of… | manual |  |  |  |
 | W3 | pcb-rules.md | Width is set by current (procedure above) | partial |  | trace_width.py | test_offline.py |
-| W4 | pcb-rules.md | Clearance ≥ 0.2 mm (margin over JLC 2-layer minimum 0.1 mm) | auto | RC-H |  | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py |
+| W4 | pcb-rules.md | Clearance ≥ 0.2 mm (margin over JLC 2-layer minimum 0.1 mm). Above 15 V between two… | auto | RC-H |  | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py |
 | W5 | pcb-rules.md | Do not break the GND plane. Keep the return path directly under the signal. Keep one… | manual |  |  |  |
-| W6 | pcb-rules.md | Decoupling caps right next to the IC power pin (within a few mm), short to GND | manual |  |  |  |
+| W6 | pcb-rules.md | Decoupling caps right next to the IC power pin (within a few mm), short to GND. What… | manual |  |  |  |
 | W7 | pcb-rules.md | Change layers only where it helps the layout (a shorter path, a whole GND plane), and… | partial |  | trace_width.py | test_offline.py |
 | W8 | pcb-rules.md | Enter straight toward the pad center, with the track no wider than the pad | auto | LR-D |  | test_layout_review.py |
 | W9 | pcb-rules.md | Copper ≥ 0.3 mm from the board outline | auto | RC-J |  | test_checks.py, test_hs.py, test_layout_review.py, test_offline.py, test_output.py |
@@ -147,8 +148,9 @@ SL- `sch_layout_check.py` (numbered in docstring order). JSON output keeps the b
 | W37 | pcb-rules.md | Review the layout yourself before showing it. After DRC and RC-A–K pass, run… | partial |  | pcb_layout_review.py | test_layout_review.py |
 | W38 | pcb-rules.md | Keep the GND whole first; where a cut stays, place GND vias where the return current… | auto | LR-J, LR-K | pcb_plan_route.py, pcb_return_path.py | test_apply.py, test_checks.py, test_layout_review.py, test_return_path.py |
 | W39 | pcb-rules.md | Every trace has a reason, also a single one. Before drawing or moving a trace, compare… | partial |  | pcb_return_path.py, pcb_route_compare.py | test_checks.py, test_layout_review.py, test_return_path.py |
+| W40 | pcb-rules.md | Current-sense lines go from the shunt pads straight to the amplifier (Kelvin), as a… | manual |  |  |  |
 
-135 rules: 35 auto, 15 partial, 85 manual.
+137 rules: 35 auto, 15 partial, 87 manual.
 
 ## Checks
 

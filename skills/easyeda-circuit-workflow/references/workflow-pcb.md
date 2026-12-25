@@ -14,6 +14,7 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    - Split into zones. Keep noise sources (switching supplies, motor/speaker drivers, clocks) away from sensitive parts (analog, ADC, microphones, sensors) (`pcb-rules.md` P3, W19).
    - Place major parts (MCU, display, large modules) balanced on the board's reference axes. Do not push them to one side because of small parts (P10). Parts people look at face outward (P11).
    - Crystal next to the MCU, ESD protection next to the connector (P13, P14).
+   - Draw the current loop of each large or fast load: it closes inside the power zone and does not pass through the GND of the MCU and sensors (P25). Nets above 15 V get a net class with wider clearance (W4). Shunt sense lines go as a pair from the shunt pads (W40).
    - No copper or parts under and in front of a wireless module's antenna; check where the antenna really is first (P7).
    - Group each functional block and put the block where its links are shortest, not necessarily next to the MCU (P20). Controls go where they are easy to operate with short wiring (P21). Count module stand-off height (pin headers) in clearance checks (P22).
    - Decide positions while thinking about routing. **Lay out the power path first**: battery or input → switch → regulator → bulk C → loads, each part on the way to the next (P23). If the path turns back, tangles or would hop to the other side, move the part, not the trace (P9). Small parts beside a pin row stand parallel (P24).
@@ -97,5 +98,7 @@ Step 3 of the workflow in `SKILL.md`. Read this file when doing PCB work. The ru
    ```bash
    python3 scripts/export_fab.py <name> --rev v1 -o fab    # → fab/<name>_v1/ + manifest.json; exit 1 if a check fails
    ```
+   Suggest a **1:1 paper print** of the top and bottom layers when a footprint is new or hand-made, or when a module, connector or case has to fit: laying the real parts on it finds footprint mistakes that DRC cannot see.
+   Write the **order options** in the report for the user to choose: layers, board thickness (1.6 mm by default), copper weight (the one used for the trace widths), surface finish, quantity. Finish: HASL is the cheapest and fine for ordinary boards; ENIG is flatter, so suggest it for fine-pitch ICs, BGA or QFN. For a first revision suggest a small quantity, checked with `bring-up.md` before ordering more.
    It refuses to write into an existing revision folder (use a new `--rev`, or `--overwrite`). It fails on missing or empty files, missing Gerber layers (copper, mask, outline, drill, inner count) and designator mismatches between BOM, pick-and-place and PCB. Write the reason for every intended mismatch (DNP, modules) in the report. Rotation and polarity are not checked: look at them in the fab's assembly viewer.
 10. Write the **bring-up expected-value table** (rail resistance, rail voltage range, idle current and supply current limit, reset/boot levels, test points) now, while the design is fresh. When the boards arrive, follow the bench order in `references/bring-up.md`.
