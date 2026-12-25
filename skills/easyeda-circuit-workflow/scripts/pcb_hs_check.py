@@ -37,7 +37,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import outcap  # noqa: E402
 from pcb_geom import MM, Pad, dist, point_seg_dist, seg_seg_dist  # noqa: E402
-from pcb_route_check import TOL, board_bbox, in_fill, point_on_segment, rings  # noqa: E402
+from pcb_route_check import TOL, board_bbox, in_fill, point_on_segment, rings, used_layers  # noqa: E402
 
 GND_NETS = {"GND"}
 
@@ -95,7 +95,7 @@ def samples(l, step):
 
 def stack_order(d):
     """Copper layer order (top → bottom): 1, inner (15..), 2."""
-    ids = {c["id"] for c in d.get("copperLayers") or []}
+    ids = {c["id"] for c in used_layers(d)}
     for coll in ("lines", "fills"):
         for x in d.get(coll) or []:
             ids.add(x.get("layer"))
@@ -104,7 +104,7 @@ def stack_order(d):
 
 
 def layer_types(d):
-    return {c["id"]: c.get("type") for c in d.get("copperLayers") or []}
+    return {c["id"]: c.get("type") for c in used_layers(d)}
 
 
 def coupled_length(pl, nl, gap_max):

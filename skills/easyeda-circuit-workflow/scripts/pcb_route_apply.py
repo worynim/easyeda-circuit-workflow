@@ -78,7 +78,7 @@ def plan_changes(route, dump, mode, nets=None, extra_layers=()):
     bad = sorted({t["layer"] for t in tracks if not is_copper(t["layer"])})
     if bad:
         errors.append(f"plan has traces on non-copper layers {bad} (copper: 1 top, 2 bottom, 15–44 inner)")
-    known = {L["id"] for L in dump.get("copperLayers", [])}
+    known = {L["id"] for L in rc.used_layers(dump)}
     if known:
         missing = sorted({t["layer"] for t in tracks if is_copper(t["layer"])} - known)
         if missing:

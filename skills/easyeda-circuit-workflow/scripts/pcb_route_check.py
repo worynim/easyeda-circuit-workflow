@@ -52,6 +52,8 @@ from pcb_geom import MM, Pad, corner_angle, dist, octilinear, point_seg_dist, se
 
 TOL = 1.0          # distance at which endpoints count as the same (mil)
 ANGLE_TOL = 0.5    # angle tolerance (degrees)
+ARC_STEP = 5.0    # arcs in copper outlines become chords of at most this angle (degrees) …
+ARC_SAG = 0.05     # … and at most this far from the arc, in path units (10 mil or mil)
 STITCH_NETS = {"GND"}
 DEFAULTS = {"clearance_mm": 0.2, "edge_mm": 0.3, "via_pad_mm": 0.25, "smd_exit_mm": 1.0}
 
@@ -156,25 +158,44 @@ def via_r(v):
     return (v.get("d") or 24) / 2
 
 
+def used_layers(d):
+    """Copper layers the board uses. EasyEDA lists all 32; status 0 is EPCB_LayerStatus.NOT_USED (2, hidden, is a used layer).
+    Entries without a status (older dumps) count as used."""
+    return [L for L in d.get("copperLayers") or [] if L.get("status") != 0]
+
+
+def arc_points(a, angle, b):
+    """Points of the arc from a to b, close enough together (ARC_STEP, ARC_SAG), without a. Positive angles run counterclockwise (y up)."""
+    if abs(angle) < 1e-6 or dist(a, b) < 1e-9:
+        return [b]
+    h = 0.5 / math.tan(math.radians(angle) / 2)
+    cx, cy = (a[0] + b[0]) / 2 - (b[1] - a[1]) * h, (a[1] + b[1]) / 2 + (b[0] - a[0]) * h
+    dx, dy = a[0] - cx, a[1] - cy
+    step = min(ARC_STEP, math.degrees(2 * math.acos(max(0.0, 1 - ARC_SAG / math.hypot(dx, dy)))))
+    n = math.ceil(abs(angle) / step)
+    turn = [math.radians(angle) * k / n for k in range(1, n)]
+    return [(cx + dx * math.cos(t) - dy * math.sin(t), cy + dx * math.sin(t) + dy * math.cos(t)) for t in turn] + [b]
+
+
 def ring_points(src):
-    """Convert an EasyEDA single-polygon source array into a vertex list. Arcs/curves use only endpoints (approximation)."""
+    """Convert an EasyEDA single-polygon source array into a vertex list. Arcs become short chords ("ARC", angle, end x, end y;
+    CARC is read the same way, not confirmed on a board). Other curves use their listed points (approximation)."""
     if src and src[0] == "R":
         x, y, w, h = src[1:5]
         return [(x, y), (x + w, y), (x + w, y - h), (x, y - h)]
     if src and src[0] == "CIRCLE":
         cx, cy, r = src[1:4]
-        return [(cx + r * math.cos(k * math.pi / 8), cy + r * math.sin(k * math.pi / 8)) for k in range(16)]
-    pts, nums, skip = [], [], 0
+        return [(cx + r * math.cos(k * math.pi / 36), cy + r * math.sin(k * math.pi / 36)) for k in range(72)]
+    pts, nums, arc = [], [], False
     for t in src:
         if isinstance(t, str):
-            nums = []
-            skip = {"ARC": 1, "CARC": 1}.get(t, 0)  # skip the arc angle
-            continue
-        if skip:
-            skip -= 1
+            nums, arc = [], t in ("ARC", "CARC")
             continue
         nums.append(t)
-        if len(nums) == 2:
+        if arc and len(nums) == 3:
+            pts += arc_points(pts[-1], nums[0], (nums[1], nums[2])) if pts else [(nums[1], nums[2])]
+            nums = []
+        elif not arc and len(nums) == 2:
             pts.append(tuple(nums))
             nums = []
     return pts

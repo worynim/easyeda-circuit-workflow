@@ -58,8 +58,13 @@ class Pad:
 
     @classmethod
     def from_dump(cls, p):
-        """Pad dict from a pcb_route_check.py dump → Pad."""
-        return cls(p["x"], p["y"], p.get("pad"), p.get("rot", 0), p.get("layer", 1), p.get("net", ""),
+        """Pad dict from a pcb_route_check.py dump → Pad. EasyEDA returns the width of round and oval through-hole pads in mm and
+        their height in mil: a width smaller than the hole gives it away."""
+        shape, hole = p.get("pad"), p.get("hole")
+        hole = [v for v in (hole if isinstance(hole, (list, tuple)) else [hole]) if isinstance(v, (int, float)) and v > 0]
+        if shape and shape[0] in ("ELLIPSE", "OVAL") and hole and shape[1] < min(hole):
+            shape = [shape[0], shape[1] * MM, *shape[2:]]
+        return cls(p["x"], p["y"], shape, p.get("rot", 0), p.get("layer", 1), p.get("net", ""),
                    p.get("des", ""), p.get("n", ""))
 
     def on_layer(self, layer):
