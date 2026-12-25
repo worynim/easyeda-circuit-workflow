@@ -3,7 +3,7 @@
 if the rules are looser than the fab or this skill's targets, a bad board passes.
 
 Usage:
-  python3 scripts/pcb_drc_rules.py                      # read the current rule configuration from the bridge
+  python3 scripts/pcb_drc_rules.py                      # read the current rule configuration from EasyEDA
   python3 scripts/pcb_drc_rules.py --save rules.json    # also keep the raw rules for the report
   python3 scripts/pcb_drc_rules.py --from rules.json    # offline, from a saved dump
   python3 scripts/pcb_drc_rules.py --layers 4 --unit mm # multilayer fab limits; values in the rules are mm

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the fabrication files (Gerber, BOM, pick-and-place) of the currently open PCB through the bridge, check them,
+"""Fetch the fabrication files (Gerber, BOM, pick-and-place) of the currently open PCB from EasyEDA, check them,
 and save them with a manifest. Does not order or upload.
 
 Usage:

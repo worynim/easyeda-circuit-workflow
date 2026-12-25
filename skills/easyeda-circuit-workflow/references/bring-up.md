@@ -36,4 +36,4 @@ Do not skip ahead. Stop at the first step that fails and find the cause before g
 ## Sources
 
 - ADI ripple-measurement notes and general bring-up checklists (summarized in the user's circuit/PCB material list)
-- TI SLVA630, "Measuring output ripple and switching transients in switching regulators": https://www.ti.com/lit/an/slva630a/slva630a.pdf
+- ADI AN-1144, "Measuring Output Ripple and Switching Transients in Switching Regulators": https://www.analog.com/en/resources/app-notes/an-1144.html

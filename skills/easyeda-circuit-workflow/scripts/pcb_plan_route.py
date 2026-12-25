@@ -8,7 +8,7 @@ Usage:
   python3 scripts/pcb_route_check.py --save pcb_dump.json           # 1) dump the current PCB's pads and outline
   python3 scripts/pcb_plan_route.py plan.json --pads pcb_dump.json -o route_out.json   # 2) check the plan
   python3 scripts/pcb_route_apply.py route_out.json --dry-run --replace-all   # 3) preview, then apply if it passed
-  (without --pads it reads straight from the bridge. --with-existing: also include already-drawn traces/vias as obstacles)
+  (without --pads it reads straight from EasyEDA. --with-existing: also include already-drawn traces/vias as obstacles)
 
 Plan JSON (units mil, y is + upward, layer 1 top / 2 bottom / 15–44 inner 1–30; on a 4-layer board 15 = L2, 16 = L3):
 {
@@ -276,7 +276,7 @@ def plan_route(plan, dump, with_existing=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("plan")
-    ap.add_argument("--pads", help="dump made with pcb_route_check.py --save (read from the bridge if omitted)")
+    ap.add_argument("--pads", help="dump made with pcb_route_check.py --save (read from EasyEDA if omitted)")
     ap.add_argument("-o", "--output", default="route_out.json")
     ap.add_argument("--with-existing", action="store_true", help="also include already-drawn traces/vias as obstacles")
     a = ap.parse_args()

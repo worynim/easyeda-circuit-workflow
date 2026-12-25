@@ -4,7 +4,20 @@ Versions follow `MAJOR.MINOR.PATCH`: MINOR for new rules, checks or scripts; PAT
 script's options or output change in a way that breaks existing use. Each release gets a git tag `vX.Y.Z`.
 `tools/package_skill.py` reads the top version here into the package.
 
-## 1.5.0 — unreleased
+## 1.5.1 — 2026-12-25
+
+Documentation check against the scripts, the merge history and the cited sources.
+
+- Wrong sources: the ripple-measurement note is ADI AN-1144, not TI SLVA630; TI SLVA959 is about motor drivers, so W25 now cites
+  SLYT614 for switching regulators.
+- Ethernet: no copper under a discrete transformer on any layer (said "at least two layers", which the source gives for other parts).
+- Stale text: section name in `workflow-pcb.md`, output of `pcb_drc.py`, W18 grid (now W35), RC-K on round outlines (fixed in 1.4.1),
+  "from the bridge" in script help, undefined rule ID R8 (`sch_layout_check.py` now prints L9).
+- `pcb-artwork-research.md` says that `pcb-rules.md` applies where the two differ.
+- Versions 1.0.0–1.5.0 carried "unreleased" although they were merged; they now have their merge dates.
+- README: verified version table filled in as far as it was recorded.
+
+## 1.5.0 — 2026-12-25
 
 Gaps found by comparing the rules with a 24-minute PCB design lecture (그라운드 임베디드, https://www.youtube.com/watch?v=ce-t4BoXpBs).
 Most of it was already covered; only what was missing is added, checked against vendor guides where there is one.
@@ -17,7 +30,7 @@ Most of it was already covered; only what was missing is added, checked against 
 - Not taken over: horizontal/vertical layer directions on 2 layers, because it cuts the GND side (W16).
 - Fix: W39 stood in the "Common mistakes" table of `pcb-rules.md`; it is now in the routing rules.
 
-## 1.4.1 — unreleased
+## 1.4.1 — 2026-12-25
 
 First run of the layout checks on real boards (2 and 4 layers). Results of 1.3.0 and 1.4.0 on real dumps were wrong in three places:
 
@@ -29,7 +42,7 @@ First run of the layout checks on real boards (2 and 4 layers). Results of 1.3.0
   and only a note that `--strict` ignores. LR-C skips switches and connectors. LR-F counts the pieces of one pad once and leaves out
   pads with no GND on any other layer around them (antenna keepouts). LR-E counts vias of one net side by side once. W18 and W35 say the same.
 
-## 1.4.0 — unreleased
+## 1.4.0 — 2026-12-24
 
 Parts that can still be bought: lifecycle and supply are checked while choosing a part, not after the board is drawn.
 
@@ -40,7 +53,7 @@ Parts that can still be bought: lifecycle and supply are checked while choosing 
   too low for the order. Without `--lifecycle` it prints NOT EVALUATED.
 - `jlc_part_lookup.py` reminds that stock is not lifecycle.
 
-## 1.3.0 — unreleased
+## 1.3.0 — 2026-12-24
 
 Layout quality release: a board is no longer "done" at DRC 0. The rules now judge placement and vias by position and purpose.
 
@@ -64,7 +77,7 @@ Layout quality release: a board is no longer "done" at DRC 0. The rules now judg
 - Tests: `tests/test_layout_review.py`, `tests/test_return_path.py`.
 - Not yet run on a real board through EasyEDA: `pcb_layout_review.py`, `pcb_return_path.py`, the pour line width in the dump.
 
-## 1.2.0 — unreleased
+## 1.2.0 — 2026-12-19
 
 Built-in CLI release: the scripts reach EasyEDA Pro through the client's own CLI instead of a bridge server.
 
@@ -83,7 +96,7 @@ Built-in CLI release: the scripts reach EasyEDA Pro through the client's own CLI
 - Checked on EasyEDA Pro 4.1.128 (macOS): ERC, sync check, netlist diff, SPICE export and ngspice run, PCB DRC, route
   check and snapshot through the CLI on a headless session.
 
-## 1.1.0 — unreleased
+## 1.1.0 — 2026-12-18
 
 Token-use release: the agent reads and prints less per step.
 
@@ -99,7 +112,7 @@ Token-use release: the agent reads and prints less per step.
 - `pcb_snap.py`, `sch_snap.py`: images shrunk to 1280 px on the long side when Pillow is installed (`--max-px`, 0 keeps).
 - Tests: `tests/test_output.py`.
 
-## 1.0.0 — unreleased
+## 1.0.0 — 2026-12-18
 
 Safety and verification release (issue list of 2026-12-18).
 
